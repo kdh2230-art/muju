@@ -20,7 +20,7 @@ import requests
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IS_CI = bool(os.environ.get("GITHUB_ACTIONS"))
-HOURS_AHEAD = 72  # 앞으로 몇 시간까지 볼지 (단기예보는 최대 5일=120)
+HOURS_AHEAD = 120  # 앞으로 몇 시간까지 볼지 (2026.11 개편 이후 단기예보가 4~5일 뒤까지 나옴 → 5일=120)
 
 # 고속도로 본선상의 IC/JC 위치 (위도, 경도). IC는 요금소(영업소) 기준. 무주IC = 한국도로공사 무주영업소.
 # 위치가 어긋나 보이면 이 숫자만 고치면 됩니다. (구글맵에서 지점 우클릭 -> 첫 줄 숫자 클릭하면 복사됨)
@@ -246,17 +246,12 @@ MID_REG_NAME = {"11C20000": "충남", "11F10000": "전북", "11H20000": "경남"
 
 
 def mid_bases(now):
-    """중기예보 발표 후보: [가장 최근, 직전]  (06시·18시 발표, 약 10분 뒤부터 조회)"""
+    """중기예보 발표 후보: [가장 최근, 직전]. 2026.11.27부터 하루 1회 18시 발표 (약 10분 뒤부터 조회)"""
     t = now - timedelta(minutes=10)
-    d0 = t.replace(minute=0, second=0, microsecond=0)
-    if t.hour >= 18:
-        c = [d0.replace(hour=18), d0.replace(hour=6)]
-    elif t.hour >= 6:
-        c = [d0.replace(hour=6), (d0 - timedelta(days=1)).replace(hour=18)]
-    else:
-        y = d0 - timedelta(days=1)
-        c = [y.replace(hour=18), y.replace(hour=6)]
-    return [x.strftime("%Y%m%d%H%M") for x in c]
+    d0 = t.replace(hour=18, minute=0, second=0, microsecond=0)
+    if t.hour < 18:
+        d0 -= timedelta(days=1)
+    return [d0.strftime("%Y%m%d%H%M"), (d0 - timedelta(days=1)).strftime("%Y%m%d%H%M")]
 
 
 def _mid_call(op, reg, tmfc):
@@ -326,7 +321,7 @@ def fetch_mid(now, fresh):
         # 지역코드가 맞는지 스스로 점검: 응답의 지역코드가 요청과 같은지, 날씨/기온 항목이 들어 있는지
         for (kind, reg), it in got.items():
             rid = str(it.get("regId", reg))
-            key = "wf3Am" if kind == "L" else "taMax3"
+            key = "wf5Am" if kind == "L" else "taMax5"
             if rid != reg or it.get(key) in (None, ""):
                 print(f"중기예보 코드 확인 필요: 요청 {reg} / 응답 {rid} / {key}={it.get(key)} / 항목 {sorted(it)[:8]}")
         print(f"중기예보 {tmfc} 발표: 육상 {sum(1 for k in got if k[0] == 'L')}곳 · 기온 {sum(1 for k in got if k[0] == 'T')}곳")
@@ -338,33 +333,7 @@ def fetch_mid(now, fresh):
         # 진단: 기상청이 실제로 준 원본 항목 (3~5일 뒤 칸만)
         for (kind, reg), it in list(got.items())[:2]:
             print("  [중기 원본]", kind, reg, tmfc, {k: v for k, v in it.items() if any(x in k for x in ("3", "4", "5")) or k == "regId"})
-        # 최신 발표(특히 18시)는 3~4일 뒤 칸이 비어 올 때가 있어, 비는 날은 직전 발표분으로 채움
         fill = {}
-        def _empty(m):
-            return not m or all(v in (None, "") for v in m)
-        if tmfc == bases[0] and any(_empty(cells[nm][d]) for nm in cells for d in range(8)):
-            try:
-                got2 = {}
-                for reg in {v[0] for v in MID_REG.values()}:
-                    got2[("L", reg)] = _mid_call("getMidLandFcst", reg, bases[1])
-                for reg in {v[1] for v in MID_REG.values() if v[1]}:
-                    try:
-                        got2[("T", reg)] = _mid_call("getMidTa", reg, bases[1])
-                    except Exception:
-                        pass
-                b2 = datetime.strptime(bases[1], "%Y%m%d%H%M")
-                for nm, (lr, tr) in MID_REG.items():
-                    old = _mid_days(got2.get(("L", lr)), got2.get(("T", tr)) if tr else None, b2)
-                    for d in range(8):
-                        # 날짜가 같은 칸끼리 맞춤 (직전 발표는 기준일이 하루 앞일 수 있음)
-                        dd = d + (base_dt.date() - b2.date()).days
-                        if _empty(cells[nm][d]) and 0 <= dd < 8 and not _empty(old[dd]):
-                            cells[nm][d] = old[dd]
-                            fill[days[d]] = f"{b2:%m/%d %H:%M}"
-                if fill:
-                    print("중기예보 빈 날짜를 직전 발표로 채움:", fill)
-            except Exception as e:
-                print("(직전 중기예보로 채우기 실패:", e, ")")
         out = {"v": 2, "fill": fill, "tm": f"{base_dt:%m/%d %H:%M}", "days": days, "cells": cells,
                "reg": {nm: MID_REG_NAME.get(lr, "") for nm, (lr, tr) in MID_REG.items()}}
         MID_CACHE.clear()
@@ -832,6 +801,31 @@ window.addEventListener('load', function() {
     if (ICON[c]) return ICON[c];
     return txt.indexOf('맑') >= 0 ? '☀' : txt.indexOf('구름') >= 0 ? '⛅' : txt.indexOf('흐') >= 0 ? '☁' : '·';
   }
+  // 기상청 중기예보가 비워 보내는 날(단기예보와 중기예보 사이)은, 이미 받은 단기예보(시간별)에서 오전/오후 날씨와 최저·최고기온을 계산해 채움 (강수확률은 없음)
+  if (MID && MID.days) {
+    var WTXT = {'0': '맑음', '1': '비', '2': '비/눈', '3': '눈'};
+    MID.days.forEach(function(dl, di) {
+      var mm = dl.match(/^(\\d+)\\/(\\d+)/); if (!mm) return;
+      var key = ('0' + mm[1]).slice(-2) + ('0' + mm[2]).slice(-2);
+      PLACES.forEach(function(p) {
+        var cur0 = MID.cells[p.name] && MID.cells[p.name][di];
+        if (cur0 && cur0.some(function(v) { return v !== null && v !== undefined && v !== ''; })) return;
+        var am = '0', pm = '0', lo = null, hi = null, n = 0;
+        function worse(a, b) { return a === '3' || b === '3' ? '3' : a === '2' || b === '2' ? '2' : a === '1' || b === '1' ? '1' : '0'; }
+        KEYS.forEach(function(k, i) {
+          if (k.slice(4, 8) !== key) return;
+          var c = p.codes[i], t = p.temps[i];
+          if (c === '?') return;
+          n++;
+          if (+k.slice(8) < 12) am = worse(am, c); else pm = worse(pm, c);
+          if (t !== null && t !== undefined) { lo = lo === null ? t : Math.min(lo, t); hi = hi === null ? t : Math.max(hi, t); }
+        });
+        if (!n) return;
+        MID.cells[p.name] = MID.cells[p.name] || [];
+        MID.cells[p.name][di] = [WTXT[am], WTXT[pm], null, null, lo, hi, 1];
+      });
+    });
+  }
   if (MID && MID.days && MID.days.length) {
     var mr = tbl.insertRow().insertCell();
     mr.colSpan = PLACES.length + 1; mr.className = 'sep m';
@@ -848,7 +842,7 @@ window.addEventListener('load', function() {
         var ic = (m[0] === m[1] || !m[1]) ? wicon(m[0]) : wicon(m[0]) + wicon(m[1]);
         c2.appendChild(document.createTextNode(ic));
         var pr = Math.max(+m[2] || 0, +m[3] || 0);
-        var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = pr + '%'; c2.appendChild(s1);
+        var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = (m[2] == null && m[3] == null) ? '단기' : pr + '%'; c2.appendChild(s1);
         if (m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) {
           var s2 = document.createElement('span'); s2.className = 'a'; s2.textContent = m[4] + '~' + m[5] + '°'; c2.appendChild(s2);
         }
@@ -864,7 +858,7 @@ window.addEventListener('load', function() {
     var mh = '<div class="mh">중기예보 <span>' + MID.tm + ' 발표 · 날짜를 누르면 지역별 날씨</span></div><div class="md">';
     var chips = [];
     MID.days.forEach(function(dl, di) {
-      var worst = '?', pr = 0, ics = '';
+      var worst = '?', pr = 0, ics = '', prk = false;
       PLACES.forEach(function(p) {
         var m = MID.cells[p.name] && MID.cells[p.name][di];
         if (!m) return;
@@ -873,6 +867,7 @@ window.addEventListener('load', function() {
           if (c === '3' || (c === '2' && worst !== '3') || (c === '1' && worst !== '3' && worst !== '2') || (c === '0' && worst === '?')) worst = c;
         });
         pr = Math.max(pr, +m[2] || 0, +m[3] || 0);
+        if (m[2] != null || m[3] != null) prk = true;
       });
       var first = null;
       PLACES.forEach(function(p) { var m = MID.cells[p.name] && MID.cells[p.name][di]; if (!first && m) first = m; });
@@ -889,7 +884,7 @@ window.addEventListener('load', function() {
       var parts = dl.match(/^(\\d+)\\/(\\d+)\\((.)\\)$/) || [0, '', dl, ''];
       chips.push({dl: dl, di: di});
       mh += '<div class="dc' + (wet2 ? '' : ' n') + '" data-di="' + di + '"' + (wet2 ? ' style="background:' + COLORS[worst] + '"' : '') + '><b>' + parts[3] +
-            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + pr + '%</small>' : '') + (trng ? '<small>' + trng + '</small>' : '') + '</div>';
+            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + (prk ? pr + '%' : '단기') + '</small>' : '') + (trng ? '<small>' + trng + '</small>' : '') + '</div>';
     });
     mb.innerHTML = mh + '</div><div id="midd"></div>';
     mb.classList.add('on');
@@ -969,7 +964,7 @@ window.addEventListener('load', function() {
   var rg = (META.ultra_range || '').match(/(\\d+)시/g);
   if (META.ultra) mt += tile('초단기', 'u', tm(META.ultra), '다음 <b>' + (nu.tom ? '내일 ' : '') + nu.t + '</b>' + (rg && rg.length > 1 ? ' · ' + rg[0] + '~' + rg[rg.length - 1] : ''));
   if (META.short) mt += tile('단기', 's', tm(META.short), '다음 <b>' + (ns.tom ? '내일 ' : '') + ns.t + '</b>');
-  if (MID && MID.tm) { var nm = nextOf([6 * 60, 18 * 60]); mt += tile('중기', 'm', tm(MID.tm), '다음 <b>' + (nm.tom ? '내일 ' : '') + nm.t + '</b> · 3~10일 뒤'); }
+  if (MID && MID.tm) { var nm = nextOf([18 * 60]); mt += tile('중기', 'm', tm(MID.tm), '다음 <b>' + (nm.tom ? '내일 ' : '') + nm.t + '</b> · 5~10일 뒤'); }
   if (WRN) mt += tile('특보', 'w', tm(WRN.tm), Object.keys(WRN.zones).length ? '<b style="color:#b45309">노선 지역 ' + Object.keys(WRN.zones).length + '곳 있음</b>' : '노선 지역 없음');
   document.getElementById('meta').innerHTML = mt;
   document.getElementById('upd').onclick = function() { head.classList.toggle('info'); };
@@ -1043,7 +1038,7 @@ window.addEventListener('load', function() {
         var ab = [wcode(m[0]), wcode(m[1])];
         code = ab.indexOf('3') >= 0 ? '3' : ab.indexOf('2') >= 0 ? '2' : ab.indexOf('1') >= 0 ? '1' : ab.indexOf('0') >= 0 ? '0' : '?';
       }
-      var pr = m ? Math.max(+m[2] || 0, +m[3] || 0) : 0, a = pr + '%';
+      var pr = m ? Math.max(+m[2] || 0, +m[3] || 0) : 0, a = (m && m[2] == null && m[3] == null) ? '단기' : pr + '%';
       var rg = (m && m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) ? m[4] + '~' + m[5] + '°' : '';
       if (m && m[4] !== null && m[4] !== undefined) temps.push(+m[4]);
       if (m && m[5] !== null && m[5] !== undefined) temps.push(+m[5]);
