@@ -500,16 +500,12 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 .pt i:empty{display:none}
 #tmp{font-size:12px;color:#6b7280;margin-top:6px}
 #head .row{display:flex;gap:3px;align-items:center;margin-top:12px}
-#head .row button{border:0;background:#111827;color:#fff;border-radius:10px;width:42px;height:38px;font-size:15px;cursor:pointer}
+#head .row button{border:0;background:#111827;color:#fff;border-radius:8px;width:30px;height:30px;font-size:12px;cursor:pointer;padding:0;flex:none}
 .rw{flex:1;min-width:0}
-#band{position:relative;height:14px;margin-top:2px;border-radius:7px;overflow:hidden}
-#band span{position:absolute;top:0;bottom:0;color:#fff;font-size:10px;font-weight:800;line-height:14px;text-align:center;white-space:nowrap;overflow:hidden}
-#band .bu{background:#2563eb}
-#band .bs{background:#9ca3af}
 #days{position:relative;height:24px}
 #days i{position:absolute;top:0;width:1px;height:7px;background:#6b7280}
 #days i.f{background:transparent}
-#days b{position:absolute;top:9px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;line-height:1.2;padding-left:2px}
+#days b{position:absolute;top:9px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;line-height:1.2;text-align:center}
 #rng{width:100%;display:block;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
 #rng::-webkit-slider-runnable-track{height:14px;background:transparent}
 #rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-4px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 0 0 1px #6b7280,0 1px 4px rgba(0,0,0,.4)}
@@ -601,7 +597,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #tmp{display:none}
   #head.info #tmp{display:block}
   #head .row{margin-top:6px}
-  #head .row button{height:30px;width:38px}
+  #head .row button{height:28px;width:28px}
   #wbar{margin-top:4px;padding:4px 8px;font-size:11px}
   #legend{display:none;margin-top:6px}
   #meta{display:none;margin-top:6px;padding-top:6px;gap:5px}
@@ -619,6 +615,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #panel:not(.min) #midbar .mh,#panel:not(.min) #midd,#panel:not(.min) #midbar .dc small{display:none}
   #panel:not(.min) #midbar .dc{padding:2px 0}
   #panel th{font-size:10px;padding:7px 1px}
+  #days b{line-height:1.15}
   #panel td.t{padding:8px 5px;font-size:12px}
   #panel td.c{min-width:0;padding:8px 1px;font-size:12px}
 }
@@ -630,7 +627,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   <div id="wbar"></div>
   <div id="tmp"></div>
   <div id="warn"></div>
-  <div class="row"><button id="prev">◀</button><div class="rw"><div id="band"></div><input type="range" id="rng"><div id="days"></div></div><button id="next">▶</button></div>
+  <div class="row"><button id="prev">◀</button><div class="rw"><input type="range" id="rng"><div id="days"></div></div><button id="next">▶</button></div>
   <div id="meta"></div>
   <div id="legend">
     <div class="lgr"><span class="lg"><i style="background:#2563eb"></i>눈</span><span class="lg"><i style="background:#7c3aed"></i>비/눈</span><span class="lg"><i style="background:#059669"></i>비</span><span class="lg"><i style="background:#9ca3af"></i>없음</span></div>
@@ -848,7 +845,7 @@ window.addEventListener('load', function() {
   // 중기예보 바: 3~10일 뒤 각 날짜에 눈·비가 오는지 한눈에 (슬라이더와는 별도, 폰에서는 표를 접어도 보임)
   if (MID && MID.days && MID.days.length) {
     var mb = document.getElementById('midbar');
-    var mh = '<div class="mh">중기예보 <span>' + MID.tm + ' 발표 · 날짜를 누르면 지역별 날씨</span></div><div class="md">';
+    var mh = '<div class="mh">중기예보 <span>' + MID.tm + ' 발표 · 날짜 클릭 시 IC별 기온</span></div><div class="md">';
     var chips = [];
     MID.days.forEach(function(dl, di) {
       var worst = '?', pr = 0, ics = '', prk = false;
@@ -913,41 +910,52 @@ window.addEventListener('load', function() {
     gs.forEach(function(g, gi) {
       var fs = g.a === 0 ? 0 : (g.a - 0.5) / (n - 1), fe = g.z === n - 1 ? 1 : (g.z + 0.5) / (n - 1);
       var pd = g.t.split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5(토)' 한 줄
-      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '(' + (pe[1] || '') : g.t;
+      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '<br>(' + (pe[1] || '') : g.t;
       dh += '<i' + (gi > 0 ? '' : ' class="f"') + ' style="left:' + pos(fs) + '"></i>';
       // 글자는 눈금 바로 밑에서 시작 (눈금 = 그 날짜가 시작되는 지점)
       dh += '<b data-w="' + (fe - fs).toFixed(4) + '" style="left:' + pos(fs) + '">' + lab + '</b>';
     });
     var dEl = document.getElementById('days');
     dEl.innerHTML = dh;
-    // 슬라이더 위 띠: 초단기(1시간 간격·파랑)와 단기 구간 표시
-    var bh = '', runs = [];
-    for (var u = 0; u < n; u++) {  // 같은 종류가 이어지는 구간(run)별로 띠 칠하기
-      if (runs.length && runs[runs.length - 1].u === !!ULTRA[u]) runs[runs.length - 1].z = u; else runs.push({u: !!ULTRA[u], a: u, z: u});
+    function centerOn(el, minL, maxR) {  // 글자 가운데를 눈금 바로 밑/위에 맞춤. 양 끝에서 잘리면 안쪽으로만 당김. [왼쪽, 폭] 반환
+      el.style.transform = 'translateX(-50%)';
+      var r = el.getBoundingClientRect(), w = r.right - r.left, L = r.left, sh = 0;
+      if (L + w > maxR) sh = maxR - (L + w); else if (L < minL) sh = minL - L;
+      if (sh) el.style.transform = 'translateX(calc(-50% + ' + sh + 'px))';
+      return [L + sh, w];
     }
-    runs.forEach(function(r, ri) {
-      var l = r.a === 0 ? '0' : pos((r.a - 0.5) / (n - 1)), rt = r.z === n - 1 ? '0' : 'calc(100% - ' + pos((r.z + 0.5) / (n - 1)) + ')';
-      bh += '<span class="' + (r.u ? 'bu' : 'bs') + '" style="left:' + l + ';right:' + rt + '">' + (r.u ? '초단기' : '단기') + '</span>';
-    });
-    document.getElementById('band').innerHTML = bh;
-    function fitDays() {  // 오른쪽 끝에서 잘리면 안쪽으로 당기고, 앞 글자와 겹치면 한 줄 아래로 내림 (눈금 밑에 그대로)
-      var bs = dEl.querySelectorAll('b'), maxR = dEl.getBoundingClientRect().right, q, rr = [-1e9, -1e9, -1e9], nrow = 1;
-      for (q = 0; q < bs.length; q++) { bs[q].style.visibility = 'visible'; bs[q].style.transform = ''; bs[q].style.top = ''; }
-      for (q = 0; q < bs.length; q++) {
-        var r0 = bs[q].getBoundingClientRect(), w = r0.right - r0.left, L = r0.left, row = -1, k;
-        if (L + w > maxR) { bs[q].style.transform = 'translateX(' + (-(L + w - maxR)) + 'px)'; L = maxR - w; }
-        if (q === 1 && L < rr[0] + 3) { bs[0].style.visibility = 'hidden'; rr[0] = -1e9; }  // 오늘 남은 시간이 짧아 첫 글자가 다음 날과 겹치면 첫 글자(위 큰 제목에 이미 나옴)를 숨김
-        for (k = 0; k < 3; k++) { if (L >= rr[k] + 3) { row = k; break; } }
-        if (row < 0) { bs[q].style.visibility = 'hidden'; continue; }
-        rr[row] = L + w; bs[q].style.top = (9 + row * 12) + 'px'; nrow = Math.max(nrow, row + 1);
+    function fitDays() {  // 눈금 정중앙 밑에 날짜를 두되, 한 줄에 다 들어갈 때까지 글자를 줄임 (그래도 안 되면 한 줄 아래로)
+      var bs = dEl.querySelectorAll('b'), minL = dEl.getBoundingClientRect().left - 12, maxR = dEl.getBoundingClientRect().right + 12, q;
+      function place() {
+        var rr = [-1e9, -1e9, -1e9], nrow = 1, step = (bs.length ? bs[0].offsetHeight : 24) + 1;
+        for (q = 0; q < bs.length; q++) { bs[q].style.visibility = 'visible'; bs[q].style.top = ''; }
+        for (q = 0; q < bs.length; q++) {
+          var cp = centerOn(bs[q], minL, maxR), w = cp[1], L = cp[0], row = -1, k;
+          if (q === 1 && L < rr[0] + 3) { bs[0].style.visibility = 'hidden'; rr[0] = -1e9; }  // 오늘 남은 시간이 짧아 첫 글자가 다음 날과 겹치면 첫 글자(위 큰 제목에 이미 나옴)를 숨김
+          for (k = 0; k < 3; k++) { if (L >= rr[k] + 3) { row = k; break; } }
+          if (row < 0) { bs[q].style.visibility = 'hidden'; continue; }
+          rr[row] = L + w; bs[q].style.top = (9 + row * step) + 'px'; nrow = Math.max(nrow, row + 1);
+        }
+        dEl.style.height = (11 + nrow * step) + 'px';
+        return nrow;
       }
-      dEl.style.height = (12 + nrow * 12) + 'px';
-      [].forEach.call(document.querySelectorAll('#band span'), function(sp) {  // 구간이 좁아 글자가 안 들어가면 글자만 숨기고 색 띠는 유지
-        sp.style.color = ''; if (sp.getBoundingClientRect().width < sp.textContent.length * 11 + 6) sp.style.color = 'transparent';
-      });
+      var sizes = [10, 9, 8, 7, 6.5];
+      for (var z = 0; z < sizes.length; z++) {
+        for (q = 0; q < bs.length; q++) bs[q].style.fontSize = sizes[z] + 'px';
+        if (place() === 1) break;
+      }
     }
-    fitDays();
-    window.addEventListener('resize', fitDays);
+    function tightRow() {  // 버튼과 슬라이더 사이가 넓으면 슬라이더(와 눈금)를 양옆으로 늘림
+      var rw = document.querySelector('.rw'), pv = document.getElementById('prev'), nx = document.getElementById('next');
+      rw.style.marginLeft = rw.style.marginRight = '';
+      var dl = rw.getBoundingClientRect().left - pv.getBoundingClientRect().right, dr = nx.getBoundingClientRect().left - rw.getBoundingClientRect().right;
+      if (dl > 4) rw.style.marginLeft = (-(dl - 2)) + 'px';
+      if (dr > 4) rw.style.marginRight = (-(dr - 2)) + 'px';
+    }
+    tightRow(); fitDays();
+    window.addEventListener('resize', function() { tightRow(); fitDays(); });
+    window.addEventListener('load', function() { tightRow(); fitDays(); });  // 글꼴이 늦게 적용돼도 다시 맞춤
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function() { tightRow(); fitDays(); });
   })();
   var grab = document.getElementById('grab');
   grab.onclick = function() {
