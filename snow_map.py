@@ -841,27 +841,25 @@ window.addEventListener('load', function() {
       });
       var first = null;
       PLACES.forEach(function(p) { var m = MID.cells[p.name] && MID.cells[p.name][di]; if (!first && m) first = m; });
+      var tlo = null, thi = null;
+      PLACES.forEach(function(p) {
+        var m = MID.cells[p.name] && MID.cells[p.name][di];
+        if (!m) return;
+        if (m[4] !== null && m[4] !== undefined) tlo = tlo === null ? +m[4] : Math.min(tlo, +m[4]);
+        if (m[5] !== null && m[5] !== undefined) thi = thi === null ? +m[5] : Math.max(thi, +m[5]);
+      });
+      var trng = (tlo !== null && thi !== null) ? String(tlo).replace('-', '−') + '/' + String(thi).replace('-', '−') + '°' : '';
       var wet2 = worst === '1' || worst === '2' || worst === '3';
       var ic = wet2 ? ICON[worst] : (first ? wicon(first[0]) : '–');
       var parts = dl.match(/^(\\d+)\\/(\\d+)\\((.)\\)$/) || [0, '', dl, ''];
       chips.push({dl: dl, di: di});
       mh += '<div class="dc' + (wet2 ? '' : ' n') + '" data-di="' + di + '"' + (wet2 ? ' style="background:' + COLORS[worst] + '"' : '') + '><b>' + parts[3] +
-            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + pr + '%</small>' : '') + '</div>';
+            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + pr + '%</small>' : '') + (trng ? '<small>' + trng + '</small>' : '') + '</div>';
     });
     mb.innerHTML = mh + '</div><div id="midd"></div>';
     mb.classList.add('on');
     [].forEach.call(mb.querySelectorAll('.dc'), function(el) {
-      el.onclick = function() {
-        var di = +el.getAttribute('data-di'), seen = {}, out = [];
-        [].forEach.call(mb.querySelectorAll('.dc'), function(x) { x.classList.toggle('sel', x === el); });
-        PLACES.forEach(function(p) {
-          var m = MID.cells[p.name] && MID.cells[p.name][di], rn = MID.reg && MID.reg[p.name];
-          if (!m || !rn || seen[rn]) return;
-          seen[rn] = 1;
-          out.push('<b>' + rn + '</b> 오전 ' + (m[0] || '–') + (m[1] && m[1] !== m[0] ? ' / 오후 ' + m[1] : '') + ' · 강수 ' + Math.max(+m[2] || 0, +m[3] || 0) + '%');
-        });
-        document.getElementById('midd').innerHTML = MID.days[di] + '<br>' + out.join('<br>');
-      };
+      el.onclick = function() { showMid(+el.getAttribute('data-di')); };
     });
   }
   document.getElementById('scroll').appendChild(tbl);
@@ -960,6 +958,7 @@ window.addEventListener('load', function() {
     kd.textContent = ULTRA[i] ? '초단기' : '단기';
     kd.className = 'chip ' + (ULTRA[i] ? 'u' : 's');
     rows.forEach(function(r, k) { r.classList.toggle('sel', k === i); });
+    clearMidSel();
     paintRoute(i);
     if (rows[i].scrollIntoView) rows[i].scrollIntoView({block: 'nearest'});
 
@@ -987,6 +986,51 @@ window.addEventListener('load', function() {
     tmp.textContent = temps.length ? ('지점 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps))) : '';
   }
   rng.oninput = function() { show(parseInt(rng.value)); };
+
+  // ---- 중기예보 날짜를 눌렀을 때: 지도·위쪽 카드를 그 날의 중기예보로 바꿈 (시간별 노선 색칠과 기온은 숨김)
+  function clearMidSel() {
+    [].forEach.call(document.querySelectorAll('#midbar .dc'), function(x) { x.classList.remove('sel'); });
+    var md0 = document.getElementById('midd'); if (md0) md0.innerHTML = '';
+  }
+  function showMid(di) {
+    var els = document.querySelectorAll('#midbar .dc');
+    [].forEach.call(els, function(x) { x.classList.toggle('sel', +x.getAttribute('data-di') === di); });
+    rows.forEach(function(r) { r.classList.remove('sel'); });
+    segLines.forEach(function(ln) { ln.setStyle({opacity: 0}); });   // 시간별 노선 색칠 숨김
+    document.getElementById('wt').textContent = MID.days[di];
+    var kd = document.getElementById('kind'); kd.textContent = '중기'; kd.className = 'chip m';
+    var g = {snow: [], mix: [], rain: [], unk: 0}, temps = [], seen = {}, regl = [];
+    PLACES.forEach(function(p, j) {
+      var m = MID.cells[p.name] && MID.cells[p.name][di], rn = MID.reg && MID.reg[p.name];
+      var code = '?';
+      if (m) {
+        var ab = [wcode(m[0]), wcode(m[1])];
+        code = ab.indexOf('3') >= 0 ? '3' : ab.indexOf('2') >= 0 ? '2' : ab.indexOf('1') >= 0 ? '1' : ab.indexOf('0') >= 0 ? '0' : '?';
+      }
+      var pr = m ? Math.max(+m[2] || 0, +m[3] || 0) : 0, a = pr + '%';
+      var rg = (m && m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) ? m[4] + '~' + m[5] + '°' : '';
+      if (m && m[4] !== null && m[4] !== undefined) temps.push(+m[4]);
+      if (m && m[5] !== null && m[5] !== undefined) temps.push(+m[5]);
+      if (code === '3') g.snow.push({n: p.name, a: a}); else if (code === '2') g.mix.push({n: p.name, a: a});
+      else if (code === '1') g.rain.push({n: p.name, a: a}); else if (code === '?') g.unk++;
+      mk[j].setStyle({fillColor: COLORS[code]});
+      mk[j].setTooltipContent('<b>' + p.name + '</b> ' + (m ? wicon(m[0]) + (m[1] && m[1] !== m[0] ? wicon(m[1]) : '') : '–') + (rg ? ' ' + rg : '') + (code !== '0' && code !== '?' ? ' · ' + a : ''));
+      if (m && rn && !seen[rn]) {
+        seen[rn] = 1;
+        regl.push('<div style="font-size:12px;color:#4b5563;margin-top:3px"><b>' + rn + '</b> 오전 ' + (m[0] || '–') + (m[1] && m[1] !== m[0] ? ' / 오후 ' + m[1] : '') + '</div>');
+      }
+    });
+    var lines = [];
+    if (g.snow.length) lines.push(rowHtml('❄ 눈', g.snow));
+    if (g.mix.length) lines.push(rowHtml('🌨 비/눈', g.mix));
+    if (g.rain.length) lines.push(rowHtml('💧 비', g.rain));
+    if (!lines.length) lines.push('<div>' + (g.unk === PLACES.length ? '자료 없음' : '✅ 비·눈 예보 없음') + '</div>');
+    sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
+    sum.innerHTML = lines.join('') + regl.join('');
+    document.getElementById('tmp').textContent = temps.length ? ('지점 시군 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps)) + ' · 중기예보(지역 단위)') : '';
+    var md1 = document.getElementById('midd');
+    if (md1) md1.innerHTML = '<b>' + MID.days[di] + '</b> 지도·위쪽 카드가 이 날의 중기예보로 바뀌었어요. 시간별로 돌아가려면 슬라이더를 움직이세요.';
+  }
   document.getElementById('prev').onclick = function() { show(cur - 1); };
   document.getElementById('next').onclick = function() { show(cur + 1); };
 
