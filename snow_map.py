@@ -186,6 +186,8 @@ def load_short_cache():
 
 
 ROUTE_CACHE_FILE = os.path.join("cache", "route.json")
+MID_CACHE_FILE = os.path.join("cache", "mid.json")
+MID_CACHE = {}
 ROUTE_CACHE = {}
 
 
@@ -220,12 +222,126 @@ def save_caches():
     """저장해 둔 단기예보·노선 초단기예보. 워크플로가 cache/dirty 파일이 있을 때만 캐시를 갱신한다"""
     try:
         os.makedirs("cache", exist_ok=True)
-        for f, d in ((CACHE_FILE, SHORT_CACHE), (ROUTE_CACHE_FILE, ROUTE_CACHE)):
+        for f, d in ((CACHE_FILE, SHORT_CACHE), (ROUTE_CACHE_FILE, ROUTE_CACHE), (MID_CACHE_FILE, MID_CACHE)):
             with open(f, "w", encoding="utf-8") as fh:
                 json.dump(d, fh, ensure_ascii=False)
         open(os.path.join("cache", "dirty"), "w").close()
     except Exception as e:
         print("캐시 저장 실패:", e)
+
+
+# ---- 중기예보 (단기예보 이후 3~10일). 하루 두 번(06시, 18시) 발표, 지점별이 아니라 지역 단위 예보.
+# 지점별 지역: (육상예보 구역코드, 기온 지점코드). 코드는 기상청 중기예보 지역코드표(2025.12) 기준으로 확인함.
+MID_URL = "https://apis.data.go.kr/1360000/MidFcstInfoService/"
+MID_REG = {
+    "산내JC": ("11C20000", "11C20401"),   # 충청남도(대전·세종 포함) / 대전
+    "추부IC": ("11C20000", "11C20601"),   #                        / 금산
+    "금산IC": ("11C20000", "11C20601"),
+    "무주IC": ("11F10000", "11F10302"),   # 전북자치도 / 무주
+    "덕유산IC": ("11F10000", "11F10302"),
+    "장수JC": ("11F10000", "11F10301"),   #            / 장수
+    "서상IC": ("11H20000", "11H20501"),   # 경상남도 / 함양
+}
+MID_REG_NAME = {"11C20000": "충남", "11F10000": "전북", "11H20000": "경남"}
+
+
+def mid_bases(now):
+    """중기예보 발표 후보: [가장 최근, 직전]  (06시·18시 발표, 약 10분 뒤부터 조회)"""
+    t = now - timedelta(minutes=10)
+    d0 = t.replace(minute=0, second=0, microsecond=0)
+    if t.hour >= 18:
+        c = [d0.replace(hour=18), d0.replace(hour=6)]
+    elif t.hour >= 6:
+        c = [d0.replace(hour=6), (d0 - timedelta(days=1)).replace(hour=18)]
+    else:
+        y = d0 - timedelta(days=1)
+        c = [y.replace(hour=18), y.replace(hour=6)]
+    return [x.strftime("%Y%m%d%H%M") for x in c]
+
+
+def _mid_call(op, reg, tmfc):
+    for attempt in range(2):
+        try:
+            r = requests.get(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
+                                                    "dataType": "JSON", "regId": reg, "tmFc": tmfc}, timeout=25)
+            r.raise_for_status()
+            j = r.json()
+            code = j["response"]["header"]["resultCode"]
+            if code == "03":
+                raise NoData()
+            if code != "00":
+                raise RuntimeError(j["response"]["header"].get("resultMsg", code))
+            it = j["response"]["body"]["items"]["item"]
+            return it[0] if isinstance(it, list) else it
+        except NoData:
+            raise
+        except Exception as e:
+            if attempt == 1:
+                raise
+            time.sleep(2)
+
+
+def _mid_days(land, ta, base_date):
+    """응답 한 건을 날짜별 [오전날씨, 오후날씨, 오전강수%, 오후강수%, 최저, 최고] 로 정리 (3~10일 뒤)"""
+    out = []
+    for n in range(3, 11):
+        if land:
+            if n <= 7:
+                wa, wp = land.get(f"wf{n}Am"), land.get(f"wf{n}Pm")
+                ra, rp = land.get(f"rnSt{n}Am"), land.get(f"rnSt{n}Pm")
+            else:
+                wa = wp = land.get(f"wf{n}")
+                ra = rp = land.get(f"rnSt{n}")
+        else:
+            wa = wp = ra = rp = None
+        tn, tx = (ta.get(f"taMin{n}"), ta.get(f"taMax{n}")) if ta else (None, None)
+        out.append([wa, wp, ra, rp, tn, tx])
+    return out
+
+
+def fetch_mid(now, fresh):
+    """중기예보를 받아 {"tm": "MM/DD HH:MM", "days": ["11/27(금)", ...], "cells": {지점: [[...], ...]}, "reg": {지점: 지역이름}}.
+    발표(06·18시)가 바뀔 때만 새로 받고, 나머지는 저장해 둔 값을 씀. 실패하면 None."""
+    bases = mid_bases(now)
+    c = MID_CACHE.get("out")
+    if c and MID_CACHE.get("tmFc") == bases[0]:
+        return c
+    for tmfc in bases:
+        got = {}
+        try:
+            for reg in {v[0] for v in MID_REG.values()}:
+                got[("L", reg)] = _mid_call("getMidLandFcst", reg, tmfc)
+            for reg in {v[1] for v in MID_REG.values() if v[1]}:
+                try:
+                    got[("T", reg)] = _mid_call("getMidTa", reg, tmfc)
+                except NoData:
+                    raise
+                except Exception as e:
+                    print(f"  (중기기온 {reg} 실패: {e})")
+        except NoData:
+            continue  # 새 발표가 아직 없음 -> 직전 발표 시도
+        except Exception as e:
+            print("중기예보 조회 실패:", e)
+            break
+        # 지역코드가 맞는지 스스로 점검: 응답의 지역코드가 요청과 같은지, 날씨/기온 항목이 들어 있는지
+        for (kind, reg), it in got.items():
+            rid = str(it.get("regId", reg))
+            key = "wf3Am" if kind == "L" else "taMax3"
+            if rid != reg or it.get(key) in (None, ""):
+                print(f"중기예보 코드 확인 필요: 요청 {reg} / 응답 {rid} / {key}={it.get(key)} / 항목 {sorted(it)[:8]}")
+        print(f"중기예보 {tmfc} 발표: 육상 {sum(1 for k in got if k[0] == 'L')}곳 · 기온 {sum(1 for k in got if k[0] == 'T')}곳")
+        base_dt = datetime.strptime(tmfc, "%Y%m%d%H%M")
+        wd = "월화수목금토일"
+        days = [f"{(base_dt + timedelta(days=n)):%m/%d}({wd[(base_dt + timedelta(days=n)).weekday()]})" for n in range(3, 11)]
+        cells = {nm: _mid_days(got.get(("L", lr)), got.get(("T", tr)) if tr else None, base_dt)
+                 for nm, (lr, tr) in MID_REG.items()}
+        out = {"tm": f"{base_dt:%m/%d %H:%M}", "days": days, "cells": cells,
+               "reg": {nm: MID_REG_NAME.get(lr, "") for nm, (lr, tr) in MID_REG.items()}}
+        MID_CACHE.clear()
+        MID_CACHE.update({"tmFc": tmfc, "out": out})  # 직전 발표분을 받았으면 tmFc 가 달라서 다음 실행에서 최신 발표를 다시 시도
+        fresh.add("mid")
+        return out
+    return c  # 새로 못 받으면 저장해 둔 이전 값(없으면 None)
 
 
 def short_bases(now):
@@ -386,7 +502,11 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #tmp{font-size:12px;color:#6b7280;margin-top:6px}
 #head .row{display:flex;gap:8px;align-items:center;margin-top:12px}
 #head .row button{border:0;background:#111827;color:#fff;border-radius:10px;width:42px;height:38px;font-size:15px;cursor:pointer}
-#rng{flex:1;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
+.rw{flex:1;min-width:0}
+#days{position:relative;height:17px}
+#days i{position:absolute;top:0;width:1px;height:7px;background:#6b7280}
+#days b{position:absolute;top:6px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;padding-left:3px;line-height:1.2}
+#rng{width:100%;display:block;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
 #rng::-webkit-slider-runnable-track{height:14px;background:transparent}
 #rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-4px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 0 0 1px #6b7280,0 1px 4px rgba(0,0,0,.4)}
 #rng::-moz-range-thumb{box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 0 0 1px #6b7280}
@@ -399,6 +519,18 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
   max-height:calc(100vh - 24px);overflow:hidden}
 #grab{display:none}
 #scroll{overflow:auto}
+#midbar{display:none;padding:8px 10px 6px;border-bottom:1px solid #e5e7eb;flex:none}
+#midbar.on{display:block}
+#midbar .mh{font-size:11px;font-weight:800;color:#5b21b6;margin-bottom:5px}
+#midbar .mh span{font-weight:600;color:#6b7280}
+#midbar .md{display:flex;gap:4px}
+#midbar .dc{flex:1;min-width:0;text-align:center;border-radius:9px;padding:4px 0 3px;color:#fff;font-weight:800;cursor:pointer;line-height:1.25}
+#midbar .dc b{display:block;font-size:12px}
+#midbar .dc small{display:block;font-size:10px;font-weight:700;opacity:.9}
+#midbar .dc i{display:block;font-style:normal;font-size:14px}
+#midbar .dc.n{background:#f3f4f6;color:#6b7280}
+#midbar .dc.sel{box-shadow:0 0 0 2px #111827}
+#midd{font-size:11px;color:#4b5563;margin-top:5px;line-height:1.4}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
 #panel th{position:sticky;top:0;background:#fff;z-index:2;padding:9px 2px;font-size:11px;color:#6b7280;
   font-weight:700;border-bottom:1px solid #e5e7eb;text-align:center;white-space:nowrap}
@@ -429,6 +561,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 .chip.s{background:#e5e7eb;color:#374151}
 .chip.o{background:#fef3c7;color:#92400e}
 .chip.w{background:#ffedd5;color:#9a3412}
+.chip.m{background:#ede9fe;color:#5b21b6}
 #upd{cursor:pointer}
 #warn{font-size:12px;font-weight:700;color:#b45309;margin-top:6px;line-height:1.4}
 #meta{margin-top:10px;border-top:1px solid #e5e7eb;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
@@ -443,6 +576,9 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 .lgr{margin-top:5px;line-height:1.6}
 #panel td.t.u{box-shadow:inset 4px 0 0 #2563eb}
 #panel td.t.s{box-shadow:inset 4px 0 0 #d1d5db}
+#panel td.sep.s{color:#4b5563;background:#f3f4f6}
+#panel td.sep.m{color:#5b21b6;background:#f5f3ff}
+#panel td.c.mid{padding:6px 2px;line-height:1.2}
 #panel td.sep{font-size:10px;font-weight:800;color:#1e40af;background:#eff6ff;padding:3px 9px;
   border-top:1px dashed #93c5fd;border-bottom:1px dashed #93c5fd}
 @media (max-width:700px){
@@ -485,7 +621,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   <div id="wbar"></div>
   <div id="tmp"></div>
   <div id="warn"></div>
-  <div class="row"><button id="prev">◀</button><input type="range" id="rng"><button id="next">▶</button></div>
+  <div class="row"><button id="prev">◀</button><div class="rw"><input type="range" id="rng"><div id="days"></div></div><button id="next">▶</button></div>
   <div id="meta"></div>
   <div id="legend">
     <div class="lgr"><span class="lg"><i style="background:#2563eb"></i>눈</span><span class="lg"><i style="background:#7c3aed"></i>비/눈</span><span class="lg"><i style="background:#059669"></i>비</span><span class="lg"><i style="background:#9ca3af"></i>없음</span></div>
@@ -503,6 +639,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 </div>
 <div id="panel" class="card">
   <div id="grab">▾ 시간별 표 접기</div>
+  <div id="midbar"></div>
   <div id="scroll"></div>
 </div>
 """
@@ -513,7 +650,7 @@ window.addEventListener('load', function() {
   var PLACES = __PLACES__, TIMES = __TIMES__, KEYS = __KEYS__, TD = __TD__;
   var NAMES = __NAMES__, COLORS = __COLORS__, DIRS = __DIRS__, ULTRA = __ULTRA__, META = __META__;
   var ROUTE = __ROUTE__, BRANCH = __BRANCH__, RSEG = __RSEG__, RGC = __RGC__;
-  var WRN = __WRN__, ZONEGEO = __ZONEGEO__;
+  var WRN = __WRN__, ZONEGEO = __ZONEGEO__, MID = __MID__;
   function wet(c) { return c !== '0' && c !== '?' && c !== undefined && c !== null; }
   function kind(c) { return (c === '3' || c === '7') ? 'snow' : (c === '2' || c === '6') ? 'mix' : wet(c) ? 'rain' : 'none'; }
   var ICON = {'3':'❄','7':'❄','2':'🌨','6':'🌨','1':'💧','4':'💧','5':'💧'};
@@ -628,6 +765,11 @@ window.addEventListener('load', function() {
       sc.colSpan = PLACES.length + 1; sc.className = 'sep';
       sc.textContent = '초단기예보';
     }
+    if (!ULTRA[i] && (i === 0 || ULTRA[i - 1])) {  // 회색 띠가 시작되는 곳에 '단기예보' 표시
+      var sc2 = tbl.insertRow().insertCell();
+      sc2.colSpan = PLACES.length + 1; sc2.className = 'sep s';
+      sc2.textContent = '단기예보 · 시간별 (5km 격자)';
+    }
     var tr = tbl.insertRow(); tr.className = 'r';
     var c0 = tr.insertCell(); c0.className = 't ' + (ULTRA[i] ? 'u' : 's'); c0.textContent = t[1];
     PLACES.forEach(function(p) {
@@ -643,6 +785,85 @@ window.addEventListener('load', function() {
     tr.onclick = function() { show(i); };
     rows.push(tr);
   });
+  // 중기예보(단기예보 이후 3~10일): 날짜별 한 줄, 지점 열마다 그 지점이 속한 지역의 예보
+  function wcode(txt) {  // 날씨 글자 -> 비/눈 코드
+    if (!txt) return '?';
+    var sn = txt.indexOf('눈') >= 0, rn = txt.indexOf('비') >= 0 || txt.indexOf('소나기') >= 0;
+    return sn && rn ? '2' : sn ? '3' : rn ? '1' : '0';
+  }
+  function wicon(txt) {
+    if (!txt) return '–';
+    var c = wcode(txt);
+    if (ICON[c]) return ICON[c];
+    return txt.indexOf('맑') >= 0 ? '☀' : txt.indexOf('구름') >= 0 ? '⛅' : txt.indexOf('흐') >= 0 ? '☁' : '·';
+  }
+  if (MID && MID.days && MID.days.length) {
+    var mr = tbl.insertRow().insertCell();
+    mr.colSpan = PLACES.length + 1; mr.className = 'sep m';
+    mr.textContent = '중기예보 · 지역 단위 (' + MID.tm + ' 발표)';
+    MID.days.forEach(function(dl, di) {
+      var tr2 = tbl.insertRow();
+      var d0 = tr2.insertCell(); d0.className = 't s'; d0.textContent = dl;
+      PLACES.forEach(function(p) {
+        var c2 = tr2.insertCell(); c2.className = 'c mid';
+        var m = MID.cells[p.name] && MID.cells[p.name][di];
+        if (!m || (!m[0] && !m[1])) { c2.textContent = '–'; c2.style.color = '#9ca3af'; return; }
+        var ca = wcode(m[0]), cp = wcode(m[1]);
+        var worst = [ca, cp].indexOf('3') >= 0 ? '3' : [ca, cp].indexOf('2') >= 0 ? '2' : [ca, cp].indexOf('1') >= 0 ? '1' : '0';
+        var ic = (m[0] === m[1] || !m[1]) ? wicon(m[0]) : wicon(m[0]) + wicon(m[1]);
+        c2.appendChild(document.createTextNode(ic));
+        var pr = Math.max(+m[2] || 0, +m[3] || 0);
+        var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = pr + '%'; c2.appendChild(s1);
+        if (m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) {
+          var s2 = document.createElement('span'); s2.className = 'a'; s2.textContent = m[4] + '~' + m[5] + '°'; c2.appendChild(s2);
+        }
+        c2.style.background = worst === '0' ? '#f3f4f6' : COLORS[worst];
+        c2.style.color = worst === '0' ? '#6b7280' : '#fff';
+        c2.title = (m[0] || '') + (m[1] && m[1] !== m[0] ? ' / ' + m[1] : '');
+      });
+    });
+  }
+  // 중기예보 바: 3~10일 뒤 각 날짜에 눈·비가 오는지 한눈에 (슬라이더와는 별도, 폰에서는 표를 접어도 보임)
+  if (MID && MID.days && MID.days.length) {
+    var mb = document.getElementById('midbar');
+    var mh = '<div class="mh">중기예보 <span>' + MID.tm + ' 발표 · 날짜를 누르면 지역별 날씨</span></div><div class="md">';
+    var chips = [];
+    MID.days.forEach(function(dl, di) {
+      var worst = '?', pr = 0, ics = '';
+      PLACES.forEach(function(p) {
+        var m = MID.cells[p.name] && MID.cells[p.name][di];
+        if (!m) return;
+        [m[0], m[1]].forEach(function(t) {
+          var c = wcode(t);
+          if (c === '3' || (c === '2' && worst !== '3') || (c === '1' && worst !== '3' && worst !== '2') || (c === '0' && worst === '?')) worst = c;
+        });
+        pr = Math.max(pr, +m[2] || 0, +m[3] || 0);
+      });
+      var first = null;
+      PLACES.forEach(function(p) { var m = MID.cells[p.name] && MID.cells[p.name][di]; if (!first && m) first = m; });
+      var wet2 = worst === '1' || worst === '2' || worst === '3';
+      var ic = wet2 ? ICON[worst] : (first ? wicon(first[0]) : '–');
+      var parts = dl.match(/^(\\d+)\\/(\\d+)\\((.)\\)$/) || [0, '', dl, ''];
+      chips.push({dl: dl, di: di});
+      mh += '<div class="dc' + (wet2 ? '' : ' n') + '" data-di="' + di + '"' + (wet2 ? ' style="background:' + COLORS[worst] + '"' : '') + '><b>' + parts[3] +
+            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + pr + '%</small>' : '') + '</div>';
+    });
+    mb.innerHTML = mh + '</div><div id="midd"></div>';
+    mb.classList.add('on');
+    [].forEach.call(mb.querySelectorAll('.dc'), function(el) {
+      el.onclick = function() {
+        var di = +el.getAttribute('data-di'), seen = {}, out = [];
+        [].forEach.call(mb.querySelectorAll('.dc'), function(x) { x.classList.toggle('sel', x === el); });
+        PLACES.forEach(function(p) {
+          var m = MID.cells[p.name] && MID.cells[p.name][di], rn = MID.reg && MID.reg[p.name];
+          if (!m || !rn || seen[rn]) return;
+          seen[rn] = 1;
+          out.push('<b>' + rn + '</b> 오전 ' + (m[0] || '–') + (m[1] && m[1] !== m[0] ? ' / 오후 ' + m[1] : '') + ' · 강수 ' + Math.max(+m[2] || 0, +m[3] || 0) + '%');
+        });
+        document.getElementById('midd').innerHTML = MID.days[di] + '<br>' + out.join('<br>');
+      };
+    });
+  }
   document.getElementById('scroll').appendChild(tbl);
 
   var panel = document.getElementById('panel'), head = document.getElementById('head');
@@ -663,6 +884,26 @@ window.addEventListener('load', function() {
       stops.push(BC[best] + ' ' + from + ' ' + to);
     }
     rng.style.backgroundImage = 'linear-gradient(to right,' + stops.join(',') + ')';
+    // 날짜가 바뀌는 지점에 눈금과 '날짜(요일)' 표시 -> 눈·비 색이 며칠 언제인지 바로 보임
+    var dh = '', last = '';
+    TD.forEach(function(t, i) {
+      if (t[0] === last) return;
+      last = t[0];
+      var f = i === 0 ? 0 : (i - 0.5) / (n - 1);
+      var left = i === 0 ? '0px' : pos(f);
+      dh += '<i style="left:' + left + '"></i><b style="left:' + left + '">' + t[0] + '</b>';
+    });
+    var dEl = document.getElementById('days');
+    dEl.innerHTML = dh;
+    function fitDays() {  // 좁아서 겹치는 날짜 글자는 숨김 (눈금은 유지)
+      var bs = dEl.querySelectorAll('b');
+      for (var q = 0; q < bs.length; q++) bs[q].style.visibility = 'visible';
+      for (var q = 0; q < bs.length - 1; q++) {
+        if (bs[q].getBoundingClientRect().right + 4 > bs[q + 1].getBoundingClientRect().left) bs[q].style.visibility = 'hidden';
+      }
+    }
+    fitDays();
+    window.addEventListener('resize', fitDays);
   })();
   var grab = document.getElementById('grab');
   grab.onclick = function() {
@@ -695,6 +936,7 @@ window.addEventListener('load', function() {
   var rg = (META.ultra_range || '').match(/(\\d+)시/g);
   if (META.ultra) mt += tile('초단기', 'u', tm(META.ultra), '다음 <b>' + (nu.tom ? '내일 ' : '') + nu.t + '</b>' + (rg && rg.length > 1 ? ' · ' + rg[0] + '~' + rg[rg.length - 1] : ''));
   if (META.short) mt += tile('단기', 's', tm(META.short), '다음 <b>' + (ns.tom ? '내일 ' : '') + ns.t + '</b>');
+  if (MID && MID.tm) { var nm = nextOf([6 * 60, 18 * 60]); mt += tile('중기', 'm', tm(MID.tm), '다음 <b>' + (nm.tom ? '내일 ' : '') + nm.t + '</b> · 3~10일 뒤'); }
   if (WRN) mt += tile('특보', 'w', tm(WRN.tm), Object.keys(WRN.zones).length ? '<b style="color:#b45309">노선 지역 ' + Object.keys(WRN.zones).length + '곳 있음</b>' : '노선 지역 없음');
   document.getElementById('meta').innerHTML = mt;
   document.getElementById('upd').onclick = function() { head.classList.toggle('info'); };
@@ -1160,6 +1402,14 @@ def main():
         "obs_fail": [n for n in PLACES if n in results and results[n]["obs"] is None],
     }
     wrn = fetch_warnings()
+    MID_CACHE.update(load_json(MID_CACHE_FILE))
+    try:
+        mid = fetch_mid(now, FRESH)
+    except Exception as e:
+        print("중기예보 처리 실패:", e)
+        mid = None
+    if "mid" in FRESH:
+        save_caches()
     print("특보:", json.dumps(wrn, ensure_ascii=False) if wrn else "조회 실패")
     print(f"\n단기예보 발표 {meta['short']} / 초단기예보 발표 {meta['ultra'] or '없음'} ({meta['ultra_range']})"
           f" / 초단기 대체 {meta['ultra_fail']} / 조회 실패 {meta['fail']}")
@@ -1281,6 +1531,7 @@ def main():
             .replace("__COLORS__", json.dumps(PTY_COLOR))
             .replace("__DIRS__", json.dumps(LABEL_DIR, ensure_ascii=False))
             .replace("__WRN__", json.dumps(wrn, ensure_ascii=False))
+            .replace("__MID__", json.dumps(mid, ensure_ascii=False))
             .replace("__ZONEGEO__", json.dumps(ZONES_GEO, ensure_ascii=False))
             .replace("__BRANCH__", json.dumps(BRANCHES))
             .replace("__ROUTE__", json.dumps(ROUTE))
