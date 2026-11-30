@@ -537,22 +537,22 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 .dr{text-shadow:1px 0 #fff,-1px 0 #fff,0 1px #fff,0 -1px #fff,1px 1px #fff,-1px -1px #fff,1px -1px #fff,-1px 1px #fff,0 0 2px rgba(0,0,0,.45)}  /* 빗방울 흰 테두리 */
 .wi{width:1.35em;height:1.35em;vertical-align:-.3em;overflow:visible}
 #midbar .wi{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
-.wi.wk-rain{width:.95em;height:.95em}  /* 비만 올 때: 빗방울 하나 (구름보다 30% 작게) */
-#midbar .wi.wk-rain{width:12.6px;height:12.6px}
 #midbar .hf .pc{display:block;width:100%;font-size:9px;font-weight:800;line-height:11px;height:11px}
 #midbar .hf.d{padding:27px 2px 11px}
 #midbar .hf.d .ic{font-size:15px}
 #midbar .hf.d .pc{font-size:10px}
-@media (min-width:700px){ #midbar .hf:first-child:not(:last-child)>*{transform:translateX(4px)}  /* PC: 오전은 오른쪽, 오후는 왼쪽으로 조금 당겨 가운데로 모음 */
-#midbar .hf:last-child:not(:first-child)>*{transform:translateX(-4px)}}
+#midbar .hf:first-child:not(:last-child)>*{transform:translateX(2px)}  /* 오전은 오른쪽으로, 오후는 왼쪽으로 당겨 가운데로 모음 */
+#midbar .hf:last-child:not(:first-child)>*{transform:translateX(-2px)}
+#midbar .hf:first-child:not(:last-child).sel::after{left:4px}  /* 선택 테두리도 같이 가운데 쪽으로 */
+#midbar .hf:last-child:not(:first-child).sel::after{right:4px}
 #midbar .hf.t0{--c:#858d9c}
 #midbar .hf.t1{--c:#2db88a}
 #midbar .hf.t2{--c:#7c3aed}
 #midbar .hf.t3{--c:#2563eb}
-#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:25px;bottom:9px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .hf.sel::after{content:'';position:absolute;left:0;right:0;top:25px;bottom:0;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
 #midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
-@media (min-width:700px){ #midbar .hf.sel::after{left:2px;right:2px}}
-#midbar .dc.sel{box-shadow:0 0 0 2px #111827}
+
+#midbar .hf.d.sel::after{top:25px;bottom:0;left:2px;right:2px}  /* 하루 한 칸(8~10일): 안쪽 칸 전체를 한 겹으로만 표시 (바깥 겹테두리 없음) */
 #midd{display:none}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
 #panel th{position:sticky;top:0;background:#fff;z-index:2;padding:9px 2px;font-size:11px;color:#6b7280;
@@ -640,10 +640,9 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #panel:not(.min) #midbar .dc .hd{top:2px}
   #panel:not(.min) #midbar .hf,#panel:not(.min) #midbar .hf.d{padding:14px 2px 0;--h:14px}
   #panel:not(.min) #midbar .dc .row{background:linear-gradient(#fff 0 14px,#858d9c 14px)}
-  #panel:not(.min) #midbar .hf.sel::after{top:14px;bottom:0}
+  #panel:not(.min) #midbar .hf.sel::after,#panel:not(.min) #midbar .hf.d.sel::after{top:14px;bottom:0}
   #panel:not(.min) #midbar .hf .ic,#panel:not(.min) #midbar .hf.d .ic{font-size:12px;height:16px}
   #panel:not(.min) #midbar .wi{width:16px;height:16px}
-  #panel:not(.min) #midbar .wi.wk-rain{width:11px;height:11px}
   #panel th{font-size:10px;padding:7px 1px}
   #days b{line-height:1.15}
   #panel td.t{padding:8px 5px;font-size:12px}
@@ -704,11 +703,11 @@ window.addEventListener('load', function() {
     sun: SUN(12, 12, 4.6, 2.2),
     pc: SUN(8.5, 8.5, 3.2, 1.6) + '<g transform="translate(3.5 3.5) scale(.82)">' + CLD + '</g>',
     cloud: '<g transform="translate(0 1.5)">' + CLD + '</g>',
-    rain: '<path d="M12 1C12 1 7.3 9.6 7.3 15.6a4.7 4.7 0 0 0 9.4 0C16.7 9.6 12 1 12 1z" fill="#2f9bf0" stroke="#1d6fb8" stroke-width=".8" stroke-linejoin="round"/><path d="M9.6 15.4a2.6 2.6 0 0 0 1.4 2.4" stroke="#cfeaff" stroke-width="1.6" stroke-linecap="round" fill="none"/>',
+    rain: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(8) + DROP(12.5) + DROP(17),
     snow: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + FLK(8, 18.5) + FLK(12.5, 20.5) + FLK(17, 18.5),
     mix: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(5.5) + FLK2(8.6, 18.8) + DROP(11.4) + FLK2(14.2, 18.8) + DROP(17.2) + FLK2(20, 18.8)
   };
-  function wsvg(k) { if (k === 'rain') return '<span class="dr">💧</span>'; return WSVG[k] ?  /* 비만 올 때는 처음처럼 💧 이모티콘 */ '<svg class="wi wk-' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
+  function wsvg(k) { return WSVG[k] ? '<svg class="wi wk-' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
   function wkind(txt) {
     if (!txt) return '';
     var c = wcode(txt);
