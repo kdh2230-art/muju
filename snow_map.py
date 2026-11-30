@@ -304,7 +304,7 @@ def fetch_mid(now, fresh):
     발표(06·18시)가 바뀔 때만 새로 받고, 나머지는 저장해 둔 값을 씀. 실패하면 None."""
     bases = mid_bases(now)
     c = MID_CACHE.get("out")
-    if c and MID_CACHE.get("tmFc") == bases[0]:
+    if c and MID_CACHE.get("tmFc") == bases[0] and c.get("v") == 2:
         return c
     for tmfc in bases:
         got = {}
@@ -335,7 +335,34 @@ def fetch_mid(now, fresh):
         days = [f"{(base_dt + timedelta(days=n)):%m/%d}({wd[(base_dt + timedelta(days=n)).weekday()]})" for n in range(3, 11)]
         cells = {nm: _mid_days(got.get(("L", lr)), got.get(("T", tr)) if tr else None, base_dt)
                  for nm, (lr, tr) in MID_REG.items()}
-        out = {"tm": f"{base_dt:%m/%d %H:%M}", "days": days, "cells": cells,
+        # 최신 발표(특히 18시)는 3~4일 뒤 칸이 비어 올 때가 있어, 비는 날은 직전 발표분으로 채움
+        fill = {}
+        def _empty(m):
+            return not m or all(v in (None, "") for v in m)
+        if tmfc == bases[0] and any(_empty(cells[nm][d]) for nm in cells for d in range(8)):
+            try:
+                got2 = {}
+                for reg in {v[0] for v in MID_REG.values()}:
+                    got2[("L", reg)] = _mid_call("getMidLandFcst", reg, bases[1])
+                for reg in {v[1] for v in MID_REG.values() if v[1]}:
+                    try:
+                        got2[("T", reg)] = _mid_call("getMidTa", reg, bases[1])
+                    except Exception:
+                        pass
+                b2 = datetime.strptime(bases[1], "%Y%m%d%H%M")
+                for nm, (lr, tr) in MID_REG.items():
+                    old = _mid_days(got2.get(("L", lr)), got2.get(("T", tr)) if tr else None, b2)
+                    for d in range(8):
+                        # 날짜가 같은 칸끼리 맞춤 (직전 발표는 기준일이 하루 앞일 수 있음)
+                        dd = d + (base_dt.date() - b2.date()).days
+                        if _empty(cells[nm][d]) and 0 <= dd < 8 and not _empty(old[dd]):
+                            cells[nm][d] = old[dd]
+                            fill[days[d]] = f"{b2:%m/%d %H:%M}"
+                if fill:
+                    print("중기예보 빈 날짜를 직전 발표로 채움:", fill)
+            except Exception as e:
+                print("(직전 중기예보로 채우기 실패:", e, ")")
+        out = {"v": 2, "fill": fill, "tm": f"{base_dt:%m/%d %H:%M}", "days": days, "cells": cells,
                "reg": {nm: MID_REG_NAME.get(lr, "") for nm, (lr, tr) in MID_REG.items()}}
         MID_CACHE.clear()
         MID_CACHE.update({"tmFc": tmfc, "out": out})  # 직전 발표분을 받았으면 tmFc 가 달라서 다음 실행에서 최신 발표를 다시 시도
@@ -805,7 +832,7 @@ window.addEventListener('load', function() {
   if (MID && MID.days && MID.days.length) {
     var mr = tbl.insertRow().insertCell();
     mr.colSpan = PLACES.length + 1; mr.className = 'sep m';
-    mr.textContent = '중기예보 · 지역 단위 (' + MID.tm + ' 발표)';
+    mr.textContent = '중기예보 · 지역 단위 (' + MID.tm + ' 발표' + (MID.fill && Object.keys(MID.fill).length ? ' · 빈 날은 ' + MID.fill[Object.keys(MID.fill)[0]].slice(6) + ' 발표분' : '') + ')';
     MID.days.forEach(function(dl, di) {
       var tr2 = tbl.insertRow();
       var d0 = tr2.insertCell(); d0.className = 't s'; d0.textContent = dl;
