@@ -499,12 +499,17 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 .pt i{font-style:normal;font-size:12px;font-weight:700}
 .pt i:empty{display:none}
 #tmp{font-size:12px;color:#6b7280;margin-top:6px}
-#head .row{display:flex;gap:8px;align-items:center;margin-top:12px}
+#head .row{display:flex;gap:3px;align-items:center;margin-top:12px}
 #head .row button{border:0;background:#111827;color:#fff;border-radius:10px;width:42px;height:38px;font-size:15px;cursor:pointer}
 .rw{flex:1;min-width:0}
-#days{position:relative;height:30px}
+#band{position:relative;height:14px;margin-top:2px;border-radius:7px;overflow:hidden}
+#band span{position:absolute;top:0;bottom:0;color:#fff;font-size:10px;font-weight:800;line-height:14px;text-align:center;white-space:nowrap;overflow:hidden}
+#band .bu{background:#2563eb}
+#band .bs{background:#9ca3af}
+#days{position:relative;height:24px}
 #days i{position:absolute;top:0;width:1px;height:7px;background:#6b7280}
-#days b{position:absolute;top:6px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;line-height:1.2;transform:translateX(-50%);text-align:center}
+#days i.f{background:transparent}
+#days b{position:absolute;top:9px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;line-height:1.2;padding-left:2px}
 #rng{width:100%;display:block;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
 #rng::-webkit-slider-runnable-track{height:14px;background:transparent}
 #rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-4px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 0 0 1px #6b7280,0 1px 4px rgba(0,0,0,.4)}
@@ -522,7 +527,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar.on{display:block}
 #midbar .mh{font-size:11px;font-weight:800;color:#5b21b6;margin-bottom:5px}
 #midbar .mh span{font-weight:600;color:#6b7280}
-#midbar .md{display:flex;gap:4px}
+#midbar .md{display:flex;gap:4px;border:2px solid #7c3aed;border-radius:13px;padding:3px;background:#faf5ff}
 #midbar .dc{flex:1;min-width:0;text-align:center;border-radius:9px;padding:4px 0 3px;color:#fff;font-weight:800;cursor:pointer;line-height:1.25}
 #midbar .dc b{display:block;font-size:12px}
 #midbar .dc small{display:block;font-size:10px;font-weight:700;opacity:.9}
@@ -625,7 +630,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   <div id="wbar"></div>
   <div id="tmp"></div>
   <div id="warn"></div>
-  <div class="row"><button id="prev">◀</button><div class="rw"><input type="range" id="rng"><div id="days"></div></div><button id="next">▶</button></div>
+  <div class="row"><button id="prev">◀</button><div class="rw"><div id="band"></div><input type="range" id="rng"><div id="days"></div></div><button id="next">▶</button></div>
   <div id="meta"></div>
   <div id="legend">
     <div class="lgr"><span class="lg"><i style="background:#2563eb"></i>눈</span><span class="lg"><i style="background:#7c3aed"></i>비/눈</span><span class="lg"><i style="background:#059669"></i>비</span><span class="lg"><i style="background:#9ca3af"></i>없음</span></div>
@@ -907,21 +912,39 @@ window.addEventListener('load', function() {
     });
     gs.forEach(function(g, gi) {
       var fs = g.a === 0 ? 0 : (g.a - 0.5) / (n - 1), fe = g.z === n - 1 ? 1 : (g.z + 0.5) / (n - 1);
-      var pd = g.t.split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5' 줄바꿈 '(토)'
-      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '<br>(' + (pe[1] || '') : g.t;
-      if (gi > 0) dh += '<i style="left:' + pos(fs) + '"></i>';
-      // 글자는 눈금 옆이 아니라 그 날짜 구간의 한가운데에 둠 (구간이 좁아 안 들어가면 숨김)
-      dh += '<b data-w="' + (fe - fs).toFixed(4) + '" style="left:' + pos((fs + fe) / 2) + '">' + lab + '</b>';
+      var pd = g.t.split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5(토)' 한 줄
+      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '(' + (pe[1] || '') : g.t;
+      dh += '<i' + (gi > 0 ? '' : ' class="f"') + ' style="left:' + pos(fs) + '"></i>';
+      // 글자는 눈금 바로 밑에서 시작 (눈금 = 그 날짜가 시작되는 지점)
+      dh += '<b data-w="' + (fe - fs).toFixed(4) + '" style="left:' + pos(fs) + '">' + lab + '</b>';
     });
     var dEl = document.getElementById('days');
     dEl.innerHTML = dh;
-    function fitDays() {
-      var bs = dEl.querySelectorAll('b'), W = dEl.clientWidth - T;
-      for (var q = 0; q < bs.length; q++) {
-        bs[q].style.visibility = 'visible';
-        var segPx = W * parseFloat(bs[q].getAttribute('data-w')) + (q === 0 || q === bs.length - 1 ? T / 2 : 0);
-        if (bs[q].offsetWidth + 2 > segPx) bs[q].style.visibility = 'hidden';
+    // 슬라이더 위 띠: 초단기(1시간 간격·파랑)와 단기 구간 표시
+    var bh = '', runs = [];
+    for (var u = 0; u < n; u++) {  // 같은 종류가 이어지는 구간(run)별로 띠 칠하기
+      if (runs.length && runs[runs.length - 1].u === !!ULTRA[u]) runs[runs.length - 1].z = u; else runs.push({u: !!ULTRA[u], a: u, z: u});
+    }
+    runs.forEach(function(r, ri) {
+      var l = r.a === 0 ? '0' : pos((r.a - 0.5) / (n - 1)), rt = r.z === n - 1 ? '0' : 'calc(100% - ' + pos((r.z + 0.5) / (n - 1)) + ')';
+      bh += '<span class="' + (r.u ? 'bu' : 'bs') + '" style="left:' + l + ';right:' + rt + '">' + (r.u ? '초단기' : '단기') + '</span>';
+    });
+    document.getElementById('band').innerHTML = bh;
+    function fitDays() {  // 오른쪽 끝에서 잘리면 안쪽으로 당기고, 앞 글자와 겹치면 한 줄 아래로 내림 (눈금 밑에 그대로)
+      var bs = dEl.querySelectorAll('b'), maxR = dEl.getBoundingClientRect().right, q, rr = [-1e9, -1e9, -1e9], nrow = 1;
+      for (q = 0; q < bs.length; q++) { bs[q].style.visibility = 'visible'; bs[q].style.transform = ''; bs[q].style.top = ''; }
+      for (q = 0; q < bs.length; q++) {
+        var r0 = bs[q].getBoundingClientRect(), w = r0.right - r0.left, L = r0.left, row = -1, k;
+        if (L + w > maxR) { bs[q].style.transform = 'translateX(' + (-(L + w - maxR)) + 'px)'; L = maxR - w; }
+        if (q === 1 && L < rr[0] + 3) { bs[0].style.visibility = 'hidden'; rr[0] = -1e9; }  // 오늘 남은 시간이 짧아 첫 글자가 다음 날과 겹치면 첫 글자(위 큰 제목에 이미 나옴)를 숨김
+        for (k = 0; k < 3; k++) { if (L >= rr[k] + 3) { row = k; break; } }
+        if (row < 0) { bs[q].style.visibility = 'hidden'; continue; }
+        rr[row] = L + w; bs[q].style.top = (9 + row * 12) + 'px'; nrow = Math.max(nrow, row + 1);
       }
+      dEl.style.height = (12 + nrow * 12) + 'px';
+      [].forEach.call(document.querySelectorAll('#band span'), function(sp) {  // 구간이 좁아 글자가 안 들어가면 글자만 숨기고 색 띠는 유지
+        sp.style.color = ''; if (sp.getBoundingClientRect().width < sp.textContent.length * 11 + 6) sp.style.color = 'transparent';
+      });
     }
     fitDays();
     window.addEventListener('resize', fitDays);
