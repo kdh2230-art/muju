@@ -546,10 +546,10 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar .hf.t1{--c:#059669}
 #midbar .hf.t2{--c:#7c3aed}
 #midbar .hf.t3{--c:#2563eb}
-#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:29px;bottom:15px;border:1px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:29px;bottom:15px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
 #midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
 @media (min-width:700px){ #midbar .hf.sel::after{left:3px;right:3px}}
-#midbar .dc.sel{box-shadow:0 0 0 1px #111827}
+#midbar .dc.sel{box-shadow:0 0 0 2px #111827}
 #midd{display:none}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
 #panel th{position:sticky;top:0;background:#fff;z-index:2;padding:9px 2px;font-size:11px;color:#6b7280;
