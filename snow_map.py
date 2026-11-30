@@ -955,7 +955,7 @@ window.addEventListener('load', function() {
 
   var mobile0 = window.innerWidth <= 700;
   if (mobile0) { panel.classList.add('min'); grab.textContent = '▴ 시간별 표 보기'; }
-  var cur = 0;
+  var cur = 0, curMid = -1;
   function show(i) {
     i = Math.max(0, Math.min(TIMES.length - 1, i)); cur = i; rng.value = i;
     document.getElementById('wt').textContent = TIMES[i];
@@ -963,7 +963,7 @@ window.addEventListener('load', function() {
     kd.textContent = ULTRA[i] ? '초단기' : '단기';
     kd.className = 'chip ' + (ULTRA[i] ? 'u' : 's');
     rows.forEach(function(r, k) { r.classList.toggle('sel', k === i); });
-    clearMidSel();
+    clearMidSel(); curMid = -1;
     paintRoute(i);
     if (rows[i].scrollIntoView) rows[i].scrollIntoView({block: 'nearest'});
 
@@ -998,6 +998,7 @@ window.addEventListener('load', function() {
     var md0 = document.getElementById('midd'); if (md0) md0.innerHTML = '';
   }
   function showMid(di) {
+    curMid = di;
     var els = document.querySelectorAll('#midbar .dc');
     [].forEach.call(els, function(x) { x.classList.toggle('sel', +x.getAttribute('data-di') === di); });
     rows.forEach(function(r) { r.classList.remove('sel'); });
@@ -1043,9 +1044,29 @@ window.addEventListener('load', function() {
   for (var i = 0; i < KEYS.length; i++) { if (KEYS[i] >= nk) { start = i; break; } }
   show(start);
 
-  // 10분마다 새로고침 (위치 수정 모드에서는 하지 않음)
-  // 2분마다 새로고침 (서버는 5분마다 갱신되고 빌드·배포에 1~2분 걸려서, 2분 간격이면 새 자료가 올라온 뒤 늦어도 2분 안에 반영) (주소 뒤에 시각을 붙여 브라우저/CDN에 저장된 옛날 화면을 피함)
-  setTimeout(function() { if (location.hash !== '#edit') location.replace(location.pathname + '?t=' + Date.now()); }, 120000);
+  // 새로고침: 서버는 5분마다 갱신되므로 화면은 5분마다만 새로 불러옴. 보는 중에 날아가지 않게
+  //  (1) 최근 2분 안에 만졌으면 미루고, (2) 새로고침 뒤에도 보던 시각/중기 날짜/표 열림 상태를 되살림. 위치 수정 모드(#edit)에서는 안 함
+  var lastAct = Date.now(), loadedAt = Date.now();
+  ['pointerdown', 'touchstart', 'keydown', 'wheel'].forEach(function(ev) {
+    document.addEventListener(ev, function() { lastAct = Date.now(); }, {passive: true});
+  });
+  try {  // 새로고침 직전에 저장해 둔 상태 되살리기 (15분 이내 것만)
+    var sv = JSON.parse(sessionStorage.getItem('st') || 'null');
+    if (sv && Date.now() - sv.t < 15 * 60 * 1000) {
+      if (sv.mid >= 0 && MID && MID.days && MID.days[sv.mid]) showMid(sv.mid);
+      else if (sv.key) { var ix = KEYS.indexOf(sv.key); if (ix >= 0) show(ix); }
+      if (sv.open && panel.classList.contains('min')) grab.onclick();
+    }
+  } catch (e) {}
+  setInterval(function() {
+    if (location.hash === '#edit') return;
+    var now = Date.now();
+    if (now - loadedAt < 5 * 60 * 1000 || now - lastAct < 2 * 60 * 1000) return;  // 5분 지났고, 최근 2분 동안 안 만졌을 때만
+    try {
+      sessionStorage.setItem('st', JSON.stringify({mid: curMid, key: KEYS[cur] || null, open: !panel.classList.contains('min'), t: now}));
+    } catch (e) {}
+    location.replace(location.pathname + '?t=' + now);
+  }, 15000);
 
   // 핀 7개가 카드/표에 가려지지 않게 화면 맞춤
   try {
@@ -1566,7 +1587,7 @@ def main():
     ).add_to(m)
     m.get_root().header.add_child(folium.Element(
         '<title>기상정보</title>'))
-    m.get_root().html.add_child(folium.Element(UI.replace("__UPDATED__", f"ⓘ 수집 {now:%m/%d %H:%M} · 2분마다 새로고침")))
+    m.get_root().html.add_child(folium.Element(UI.replace("__UPDATED__", f"ⓘ 수집 {now:%m/%d %H:%M} · 5분마다 새로고침")))
     js = (JS.replace("__PLACES__", json.dumps(places_js, ensure_ascii=False))
             .replace("__TIMES__", json.dumps(times, ensure_ascii=False))
             .replace("__KEYS__", json.dumps(keys))
