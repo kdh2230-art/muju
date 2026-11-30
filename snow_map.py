@@ -504,7 +504,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 .rw{flex:1;min-width:0}
 #days{position:relative;height:30px}
 #days i{position:absolute;top:0;width:1px;height:7px;background:#6b7280}
-#days b{position:absolute;top:6px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;padding-left:3px;line-height:1.2}
+#days b{position:absolute;top:6px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;line-height:1.2;transform:translateX(-50%);text-align:center}
 #rng{width:100%;display:block;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
 #rng::-webkit-slider-runnable-track{height:14px;background:transparent}
 #rng::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:22px;height:22px;margin-top:-4px;border-radius:50%;background:#111827;border:3px solid #fff;box-shadow:0 0 0 1px #6b7280,0 1px 4px rgba(0,0,0,.4)}
@@ -901,28 +901,26 @@ window.addEventListener('load', function() {
     }
     rng.style.backgroundImage = 'linear-gradient(to right,' + stops.join(',') + ')';
     // 날짜가 바뀌는 지점에 눈금과 '날짜(요일)' 표시 -> 눈·비 색이 며칠 언제인지 바로 보임
-    var dh = '', last = '';
-    TD.forEach(function(t, i) {
-      if (t[0] === last) return;
-      last = t[0];
-      var f = i === 0 ? 0 : (i - 0.5) / (n - 1);
-      var left = i === 0 ? '0px' : pos(f);
-      var pd = t[0].split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5' 줄바꿈 '(토)'
-      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '<br>(' + (pe[1] || '') : t[0];
-      dh += '<i style="left:' + left + '"></i><b style="left:' + left + '">' + lab + '</b>';
+    var dh = '', gs = [];
+    TD.forEach(function(t, i) {  // 날짜별 구간 [시작, 끝] 모으기
+      if (!gs.length || gs[gs.length - 1].t !== t[0]) gs.push({t: t[0], a: i, z: i}); else gs[gs.length - 1].z = i;
+    });
+    gs.forEach(function(g, gi) {
+      var fs = g.a === 0 ? 0 : (g.a - 0.5) / (n - 1), fe = g.z === n - 1 ? 1 : (g.z + 0.5) / (n - 1);
+      var pd = g.t.split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5' 줄바꿈 '(토)'
+      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '<br>(' + (pe[1] || '') : g.t;
+      if (gi > 0) dh += '<i style="left:' + pos(fs) + '"></i>';
+      // 글자는 눈금 옆이 아니라 그 날짜 구간의 한가운데에 둠 (구간이 좁아 안 들어가면 숨김)
+      dh += '<b data-w="' + (fe - fs).toFixed(4) + '" style="left:' + pos((fs + fe) / 2) + '">' + lab + '</b>';
     });
     var dEl = document.getElementById('days');
     dEl.innerHTML = dh;
-    function fitDays() {  // 좁아서 겹치는 날짜 글자는 숨김 (눈금은 유지)
-      var bs = dEl.querySelectorAll('b');
-      var maxR = dEl.getBoundingClientRect().right;
+    function fitDays() {
+      var bs = dEl.querySelectorAll('b'), W = dEl.clientWidth - T;
       for (var q = 0; q < bs.length; q++) {
-        bs[q].style.visibility = 'visible'; bs[q].style.transform = '';
-        var ov = bs[q].getBoundingClientRect().right - maxR;  // 오른쪽 끝에서 잘리면 안쪽으로 당김
-        if (ov > 0) bs[q].style.transform = 'translateX(' + (-ov) + 'px)';
-      }
-      for (var q = 0; q < bs.length - 1; q++) {
-        if (bs[q].getBoundingClientRect().right + 4 > bs[q + 1].getBoundingClientRect().left) bs[q].style.visibility = 'hidden';
+        bs[q].style.visibility = 'visible';
+        var segPx = W * parseFloat(bs[q].getAttribute('data-w')) + (q === 0 || q === bs.length - 1 ? T / 2 : 0);
+        if (bs[q].offsetWidth + 2 > segPx) bs[q].style.visibility = 'hidden';
       }
     }
     fitDays();
