@@ -801,30 +801,18 @@ window.addEventListener('load', function() {
     if (ICON[c]) return ICON[c];
     return txt.indexOf('맑') >= 0 ? '☀' : txt.indexOf('구름') >= 0 ? '⛅' : txt.indexOf('흐') >= 0 ? '☁' : '·';
   }
-  // 기상청 중기예보가 비워 보내는 날(단기예보와 중기예보 사이)은, 이미 받은 단기예보(시간별)에서 오전/오후 날씨와 최저·최고기온을 계산해 채움 (강수확률은 없음)
+  // 기상청 중기예보가 비워 보내는 날(3~4일 뒤)은 단기예보(시간별 표)가 맡으므로, 중기예보 칩·표에서는 뺌
   if (MID && MID.days) {
-    var WTXT = {'0': '맑음', '1': '비', '2': '비/눈', '3': '눈'};
+    var keepD = [];
     MID.days.forEach(function(dl, di) {
-      var mm = dl.match(/^(\\d+)\\/(\\d+)/); if (!mm) return;
-      var key = ('0' + mm[1]).slice(-2) + ('0' + mm[2]).slice(-2);
-      PLACES.forEach(function(p) {
-        var cur0 = MID.cells[p.name] && MID.cells[p.name][di];
-        if (cur0 && cur0.some(function(v) { return v !== null && v !== undefined && v !== ''; })) return;
-        var am = '0', pm = '0', lo = null, hi = null, n = 0;
-        function worse(a, b) { return a === '3' || b === '3' ? '3' : a === '2' || b === '2' ? '2' : a === '1' || b === '1' ? '1' : '0'; }
-        KEYS.forEach(function(k, i) {
-          if (k.slice(4, 8) !== key) return;
-          var c = p.codes[i], t = p.temps[i];
-          if (c === '?') return;
-          n++;
-          if (+k.slice(8) < 12) am = worse(am, c); else pm = worse(pm, c);
-          if (t !== null && t !== undefined) { lo = lo === null ? t : Math.min(lo, t); hi = hi === null ? t : Math.max(hi, t); }
-        });
-        if (!n) return;
-        MID.cells[p.name] = MID.cells[p.name] || [];
-        MID.cells[p.name][di] = [WTXT[am], WTXT[pm], null, null, lo, hi, 1];
+      var any = PLACES.some(function(p) {
+        var c0 = MID.cells[p.name] && MID.cells[p.name][di];
+        return c0 && c0.some(function(v) { return v !== null && v !== undefined && v !== ''; });
       });
+      if (any) keepD.push(di);
     });
+    MID.days = keepD.map(function(di) { return MID.days[di]; });
+    PLACES.forEach(function(p) { if (MID.cells[p.name]) MID.cells[p.name] = keepD.map(function(di) { return MID.cells[p.name][di]; }); });
   }
   if (MID && MID.days && MID.days.length) {
     var mr = tbl.insertRow().insertCell();
@@ -842,7 +830,7 @@ window.addEventListener('load', function() {
         var ic = (m[0] === m[1] || !m[1]) ? wicon(m[0]) : wicon(m[0]) + wicon(m[1]);
         c2.appendChild(document.createTextNode(ic));
         var pr = Math.max(+m[2] || 0, +m[3] || 0);
-        var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = (m[2] == null && m[3] == null) ? '단기' : pr + '%'; c2.appendChild(s1);
+        var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = pr + '%'; c2.appendChild(s1);
         if (m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) {
           var s2 = document.createElement('span'); s2.className = 'a'; s2.textContent = m[4] + '~' + m[5] + '°'; c2.appendChild(s2);
         }
