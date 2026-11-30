@@ -335,6 +335,9 @@ def fetch_mid(now, fresh):
         days = [f"{(base_dt + timedelta(days=n)):%m/%d}({wd[(base_dt + timedelta(days=n)).weekday()]})" for n in range(3, 11)]
         cells = {nm: _mid_days(got.get(("L", lr)), got.get(("T", tr)) if tr else None, base_dt)
                  for nm, (lr, tr) in MID_REG.items()}
+        # 진단: 기상청이 실제로 준 원본 항목 (3~5일 뒤 칸만)
+        for (kind, reg), it in list(got.items())[:2]:
+            print("  [중기 원본]", kind, reg, tmfc, {k: v for k, v in it.items() if any(x in k for x in ("3", "4", "5")) or k == "regId"})
         # 최신 발표(특히 18시)는 3~4일 뒤 칸이 비어 올 때가 있어, 비는 날은 직전 발표분으로 채움
         fill = {}
         def _empty(m):
