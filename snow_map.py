@@ -609,6 +609,11 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #panel{top:auto;left:0;right:0;bottom:0;max-height:36vh;border-radius:16px 16px 0 0}
   #grab{display:block;text-align:center;font-size:12px;font-weight:700;color:#6b7280;padding:9px 0 7px;cursor:pointer}
   #panel.min #scroll{display:none}
+  /* 표를 펼쳤을 때는 표가 잘 보이게: 패널을 더 높이고 중기예보 바는 한 줄로 줄임 */
+  #panel:not(.min){max-height:62vh}
+  #panel:not(.min) #midbar{padding:4px 10px}
+  #panel:not(.min) #midbar .mh,#panel:not(.min) #midd,#panel:not(.min) #midbar .dc small{display:none}
+  #panel:not(.min) #midbar .dc{padding:2px 0}
   #panel th{font-size:10px;padding:7px 1px}
   #panel td.t{padding:8px 5px;font-size:12px}
   #panel td.c{min-width:0;padding:8px 1px;font-size:12px}
@@ -999,7 +1004,7 @@ window.addEventListener('load', function() {
     segLines.forEach(function(ln) { ln.setStyle({opacity: 0}); });   // 시간별 노선 색칠 숨김
     document.getElementById('wt').textContent = MID.days[di];
     var kd = document.getElementById('kind'); kd.textContent = '중기'; kd.className = 'chip m';
-    var g = {snow: [], mix: [], rain: [], unk: 0}, temps = [], seen = {}, regl = [];
+    var g = {snow: [], mix: [], rain: [], unk: 0}, temps = [];
     PLACES.forEach(function(p, j) {
       var m = MID.cells[p.name] && MID.cells[p.name][di], rn = MID.reg && MID.reg[p.name];
       var code = '?';
@@ -1015,10 +1020,6 @@ window.addEventListener('load', function() {
       else if (code === '1') g.rain.push({n: p.name, a: a}); else if (code === '?') g.unk++;
       mk[j].setStyle({fillColor: COLORS[code]});
       mk[j].setTooltipContent('<b>' + p.name + '</b> ' + (m ? wicon(m[0]) + (m[1] && m[1] !== m[0] ? wicon(m[1]) : '') : '–') + (rg ? ' ' + rg : '') + (code !== '0' && code !== '?' ? ' · ' + a : ''));
-      if (m && rn && !seen[rn]) {
-        seen[rn] = 1;
-        regl.push('<div style="font-size:12px;color:#4b5563;margin-top:3px"><b>' + rn + '</b> 오전 ' + (m[0] || '–') + (m[1] && m[1] !== m[0] ? ' / 오후 ' + m[1] : '') + '</div>');
-      }
     });
     var lines = [];
     if (g.snow.length) lines.push(rowHtml('❄ 눈', g.snow));
@@ -1026,7 +1027,7 @@ window.addEventListener('load', function() {
     if (g.rain.length) lines.push(rowHtml('💧 비', g.rain));
     if (!lines.length) lines.push('<div>' + (g.unk === PLACES.length ? '자료 없음' : '✅ 비·눈 예보 없음') + '</div>');
     sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
-    sum.innerHTML = lines.join('') + regl.join('');
+    sum.innerHTML = lines.join('');
     document.getElementById('tmp').textContent = temps.length ? ('지점 시군 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps)) + ' · 중기예보(지역 단위)') : '';
     var md1 = document.getElementById('midd');
     if (md1) md1.innerHTML = '<b>' + MID.days[di] + '</b> 지도·위쪽 카드가 이 날의 중기예보로 바뀌었어요. 시간별로 돌아가려면 슬라이더를 움직이세요.';
@@ -1056,6 +1057,7 @@ window.addEventListener('load', function() {
                            mobile ? panel.offsetHeight + 18 : 50],
       maxZoom: 12
     });
+    MAP.setZoom(MAP.getZoom() - 0.3, {animate: false});   // 지도를 조금 더 넓게 (배율 살짝 줄임)
   } catch (e) {}
 
   // ---- 위치 수정 모드: 주소 끝에 #edit 를 붙이면 켜짐 ----
