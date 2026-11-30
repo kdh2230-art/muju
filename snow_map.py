@@ -525,21 +525,22 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar .mh span{font-weight:600;color:#6b7280}
 #midbar .md{display:flex;gap:4px}
 #midbar .dc{flex:1;min-width:0;height:77px;position:relative;text-align:center;border-radius:9px;background:#fff;color:#fff;overflow:hidden;font-weight:800;cursor:pointer;line-height:1.2;text-shadow:0 1px 1px rgba(0,0,0,.28)}
-#midbar .dc .row{position:absolute;left:0;right:0;top:0;bottom:0;display:flex}
-#midbar .hf{flex:1;min-width:0;display:block;text-align:center;padding:29px 0 13px;cursor:pointer}  /* 가운데 정렬은 flex 대신 text-align:center로 (기기마다 어긋나지 않게) */
-#midbar .hf{position:relative;--h:29px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
+#midbar .dc .row{position:absolute;left:2px;right:2px;top:2px;bottom:2px;display:flex;border-radius:7px;overflow:hidden;background:linear-gradient(#fff 0 27px,#858d9c 27px)}  /* 회색 테두리(2px) 안쪽만 쓰고, 그 안을 좌우 반으로 나눔 */
+#midbar .hf{flex:1;min-width:0;display:block;text-align:center;padding:27px 2px 11px;cursor:pointer}  /* 가운데 정렬은 flex 대신 text-align:center로 (기기마다 어긋나지 않게) */
+#midbar .hf{position:relative;--h:27px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
 #midbar .dc .hd{position:absolute;left:0;right:0;top:3px;pointer-events:none;z-index:2;color:#6b7280;text-shadow:none}
 #midbar .dc b{display:block;font-size:12px;line-height:13px;height:13px}
 #midbar .dc small{display:block;font-size:10px;font-weight:700;line-height:11px;height:11px}
 #midbar .dc .tp{position:absolute;left:0;right:0;bottom:2px;font-size:10px;font-weight:700;pointer-events:none;z-index:2}
 #midbar .hf .lb{display:block;width:100%;font-size:8px;font-weight:800;opacity:.9;line-height:8px;height:8px}
 #midbar .hf .ic{display:flex;width:100%;font-size:13px;line-height:1.15;text-shadow:none;height:16px;align-items:center;justify-content:center}
+.dr{text-shadow:1px 0 #fff,-1px 0 #fff,0 1px #fff,0 -1px #fff,1px 1px #fff,-1px -1px #fff,1px -1px #fff,-1px 1px #fff,0 0 2px rgba(0,0,0,.45)}  /* 빗방울 흰 테두리 */
 .wi{width:1.35em;height:1.35em;vertical-align:-.3em;overflow:visible}
 #midbar .wi{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 .wi.wk-rain{width:.95em;height:.95em}  /* 비만 올 때: 빗방울 하나 (구름보다 30% 작게) */
 #midbar .wi.wk-rain{width:12.6px;height:12.6px}
 #midbar .hf .pc{display:block;width:100%;font-size:9px;font-weight:800;line-height:11px;height:11px}
-#midbar .hf.d{padding:29px 0 13px}
+#midbar .hf.d{padding:27px 2px 11px}
 #midbar .hf.d .ic{font-size:15px}
 #midbar .hf.d .pc{font-size:10px}
 @media (min-width:700px){ #midbar .hf:first-child:not(:last-child)>*{transform:translateX(4px)}  /* PC: 오전은 오른쪽, 오후는 왼쪽으로 조금 당겨 가운데로 모음 */
@@ -548,9 +549,9 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar .hf.t1{--c:#2db88a}
 #midbar .hf.t2{--c:#7c3aed}
 #midbar .hf.t3{--c:#2563eb}
-#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:27px;bottom:11px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:25px;bottom:9px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
 #midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
-@media (min-width:700px){ #midbar .hf.sel::after{left:3px;right:3px}}
+@media (min-width:700px){ #midbar .hf.sel::after{left:2px;right:2px}}
 #midbar .dc.sel{box-shadow:0 0 0 2px #111827}
 #midd{display:none}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
@@ -637,8 +638,9 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #panel:not(.min) #midbar .mh,#panel:not(.min) #midd,#panel:not(.min) #midbar .dc small,#panel:not(.min) #midbar .tp,#panel:not(.min) #midbar .hf .lb,#panel:not(.min) #midbar .hf .pc{display:none}
   #panel:not(.min) #midbar .dc{height:36px}
   #panel:not(.min) #midbar .dc .hd{top:2px}
-  #panel:not(.min) #midbar .hf,#panel:not(.min) #midbar .hf.d{padding:16px 0 0;--h:16px}
-  #panel:not(.min) #midbar .hf.sel::after{top:16px;bottom:2px}
+  #panel:not(.min) #midbar .hf,#panel:not(.min) #midbar .hf.d{padding:14px 2px 0;--h:14px}
+  #panel:not(.min) #midbar .dc .row{background:linear-gradient(#fff 0 14px,#858d9c 14px)}
+  #panel:not(.min) #midbar .hf.sel::after{top:14px;bottom:0}
   #panel:not(.min) #midbar .hf .ic,#panel:not(.min) #midbar .hf.d .ic{font-size:12px;height:16px}
   #panel:not(.min) #midbar .wi{width:16px;height:16px}
   #panel:not(.min) #midbar .wi.wk-rain{width:11px;height:11px}
@@ -706,7 +708,7 @@ window.addEventListener('load', function() {
     snow: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + FLK(8, 18.5) + FLK(12.5, 20.5) + FLK(17, 18.5),
     mix: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(5.5) + FLK2(8.6, 18.8) + DROP(11.4) + FLK2(14.2, 18.8) + DROP(17.2) + FLK2(20, 18.8)
   };
-  function wsvg(k) { return WSVG[k] ? '<svg class="wi wk-' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
+  function wsvg(k) { if (k === 'rain') return '<span class="dr">💧</span>'; return WSVG[k] ?  /* 비만 올 때는 처음처럼 💧 이모티콘 */ '<svg class="wi wk-' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
   function wkind(txt) {
     if (!txt) return '';
     var c = wcode(txt);
