@@ -1098,7 +1098,6 @@ window.addEventListener('load', function() {
                            mobile ? panel.offsetHeight + 18 : 50],
       maxZoom: 12
     });
-    MAP.setZoom(MAP.getZoom() - 0.3, {animate: false});   // 지도를 조금 더 넓게 (배율 살짝 줄임)
   } catch (e) {}
 
   // ---- 위치 수정 모드: 주소 끝에 #edit 를 붙이면 켜짐 ----
