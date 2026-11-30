@@ -502,7 +502,7 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #head .row{display:flex;gap:8px;align-items:center;margin-top:12px}
 #head .row button{border:0;background:#111827;color:#fff;border-radius:10px;width:42px;height:38px;font-size:15px;cursor:pointer}
 .rw{flex:1;min-width:0}
-#days{position:relative;height:17px}
+#days{position:relative;height:30px}
 #days i{position:absolute;top:0;width:1px;height:7px;background:#6b7280}
 #days b{position:absolute;top:6px;font-size:10px;font-weight:700;color:#4b5563;white-space:nowrap;padding-left:3px;line-height:1.2}
 #rng{width:100%;display:block;min-width:0;-webkit-appearance:none;appearance:none;height:14px;margin:4px 0;padding:0;border-radius:7px;background:#e5e7eb;outline:none}
@@ -907,13 +907,20 @@ window.addEventListener('load', function() {
       last = t[0];
       var f = i === 0 ? 0 : (i - 0.5) / (n - 1);
       var left = i === 0 ? '0px' : pos(f);
-      dh += '<i style="left:' + left + '"></i><b style="left:' + left + '">' + t[0] + '</b>';
+      var pd = t[0].split('/'), pe = (pd[1] || '').split('(');  // '12/05(토)' -> '12.5' 줄바꿈 '(토)'
+      var lab = pd.length > 1 ? (+pd[0]) + '.' + (+pe[0]) + '<br>(' + (pe[1] || '') : t[0];
+      dh += '<i style="left:' + left + '"></i><b style="left:' + left + '">' + lab + '</b>';
     });
     var dEl = document.getElementById('days');
     dEl.innerHTML = dh;
     function fitDays() {  // 좁아서 겹치는 날짜 글자는 숨김 (눈금은 유지)
       var bs = dEl.querySelectorAll('b');
-      for (var q = 0; q < bs.length; q++) bs[q].style.visibility = 'visible';
+      var maxR = dEl.getBoundingClientRect().right;
+      for (var q = 0; q < bs.length; q++) {
+        bs[q].style.visibility = 'visible'; bs[q].style.transform = '';
+        var ov = bs[q].getBoundingClientRect().right - maxR;  // 오른쪽 끝에서 잘리면 안쪽으로 당김
+        if (ov > 0) bs[q].style.transform = 'translateX(' + (-ov) + 'px)';
+      }
       for (var q = 0; q < bs.length - 1; q++) {
         if (bs[q].getBoundingClientRect().right + 4 > bs[q + 1].getBoundingClientRect().left) bs[q].style.visibility = 'hidden';
       }
