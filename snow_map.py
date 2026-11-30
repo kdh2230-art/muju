@@ -526,27 +526,29 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar .md{display:flex;gap:4px}
 #midbar .dc{flex:1;min-width:0;height:77px;position:relative;text-align:center;border-radius:9px;background:#fff;color:#fff;overflow:hidden;font-weight:800;cursor:pointer;line-height:1.2;text-shadow:0 1px 1px rgba(0,0,0,.28)}
 #midbar .dc .row{position:absolute;left:0;right:0;top:0;bottom:0;display:flex}
-#midbar .hf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:29px 0 13px;cursor:pointer}
+#midbar .hf{flex:1;min-width:0;display:block;text-align:center;padding:29px 0 13px;cursor:pointer}  /* 가운데 정렬은 flex 대신 text-align:center로 (기기마다 어긋나지 않게) */
 #midbar .hf{position:relative;--h:29px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
 #midbar .dc .hd{position:absolute;left:0;right:0;top:3px;pointer-events:none;z-index:2;color:#6b7280;text-shadow:none}
 #midbar .dc b{display:block;font-size:12px;line-height:13px;height:13px}
 #midbar .dc small{display:block;font-size:10px;font-weight:700;line-height:11px;height:11px}
 #midbar .dc .tp{position:absolute;left:0;right:0;bottom:2px;font-size:10px;font-weight:700;pointer-events:none;z-index:2}
-#midbar .hf .lb{font-size:8px;font-weight:800;opacity:.9;line-height:1}
-#midbar .hf .ic{font-size:13px;line-height:1.15;text-shadow:none;height:16px;display:flex;align-items:center;justify-content:center}
+#midbar .hf .lb{display:block;width:100%;font-size:8px;font-weight:800;opacity:.9;line-height:8px;height:8px}
+#midbar .hf .ic{display:flex;width:100%;font-size:13px;line-height:1.15;text-shadow:none;height:16px;align-items:center;justify-content:center}
 .wi{width:1.35em;height:1.35em;vertical-align:-.3em;overflow:visible}
 #midbar .wi{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
-#midbar .hf .pc{font-size:9px;font-weight:800;line-height:1.1}
+.wi.wk-rain{width:.95em;height:.95em}  /* 비만 올 때: 빗방울 하나 (구름보다 30% 작게) */
+#midbar .wi.wk-rain{width:12.6px;height:12.6px}
+#midbar .hf .pc{display:block;width:100%;font-size:9px;font-weight:800;line-height:11px;height:11px}
 #midbar .hf.d{padding:29px 0 13px}
 #midbar .hf.d .ic{font-size:15px}
 #midbar .hf.d .pc{font-size:10px}
 @media (min-width:700px){ #midbar .hf:first-child:not(:last-child)>*{transform:translateX(4px)}  /* PC: 오전은 오른쪽, 오후는 왼쪽으로 조금 당겨 가운데로 모음 */
 #midbar .hf:last-child:not(:first-child)>*{transform:translateX(-4px)}}
 #midbar .hf.t0{--c:#858d9c}
-#midbar .hf.t1{--c:#059669}
+#midbar .hf.t1{--c:#2db88a}
 #midbar .hf.t2{--c:#7c3aed}
 #midbar .hf.t3{--c:#2563eb}
-#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:29px;bottom:15px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:27px;bottom:11px;border:2px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
 #midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
 @media (min-width:700px){ #midbar .hf.sel::after{left:3px;right:3px}}
 #midbar .dc.sel{box-shadow:0 0 0 2px #111827}
@@ -639,6 +641,7 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   #panel:not(.min) #midbar .hf.sel::after{top:16px;bottom:2px}
   #panel:not(.min) #midbar .hf .ic,#panel:not(.min) #midbar .hf.d .ic{font-size:12px;height:16px}
   #panel:not(.min) #midbar .wi{width:16px;height:16px}
+  #panel:not(.min) #midbar .wi.wk-rain{width:11px;height:11px}
   #panel th{font-size:10px;padding:7px 1px}
   #days b{line-height:1.15}
   #panel td.t{padding:8px 5px;font-size:12px}
@@ -699,11 +702,11 @@ window.addEventListener('load', function() {
     sun: SUN(12, 12, 4.6, 2.2),
     pc: SUN(8.5, 8.5, 3.2, 1.6) + '<g transform="translate(3.5 3.5) scale(.82)">' + CLD + '</g>',
     cloud: '<g transform="translate(0 1.5)">' + CLD + '</g>',
-    rain: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(8) + DROP(12.5) + DROP(17),
+    rain: '<path d="M12 1C12 1 7.3 9.6 7.3 15.6a4.7 4.7 0 0 0 9.4 0C16.7 9.6 12 1 12 1z" fill="#2f9bf0" stroke="#1d6fb8" stroke-width=".8" stroke-linejoin="round"/><path d="M9.6 15.4a2.6 2.6 0 0 0 1.4 2.4" stroke="#cfeaff" stroke-width="1.6" stroke-linecap="round" fill="none"/>',
     snow: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + FLK(8, 18.5) + FLK(12.5, 20.5) + FLK(17, 18.5),
     mix: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(5.5) + FLK2(8.6, 18.8) + DROP(11.4) + FLK2(14.2, 18.8) + DROP(17.2) + FLK2(20, 18.8)
   };
-  function wsvg(k) { return WSVG[k] ? '<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
+  function wsvg(k) { return WSVG[k] ? '<svg class="wi wk-' + k + '" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
   function wkind(txt) {
     if (!txt) return '';
     var c = wcode(txt);
@@ -1184,6 +1187,23 @@ window.addEventListener('load', function() {
                            mobile ? panel.offsetHeight + 18 : 50],
       maxZoom: 12
     });
+  } catch (e) {}
+
+  // 위쪽 카드가 길어지면(중기예보 눌러 지점 칩이 두 줄이 되면) 맨 위 지점이 가려지니, 배율은 그대로 두고 지도만 아래로 밀어 줌
+  try {
+    if (mobile) {
+      var topP = PLACES.reduce(function(m, p) { return p.lat > m.lat ? p : m; }, PLACES[0]);
+      var botP = PLACES.reduce(function(m, p) { return p.lat < m.lat ? p : m; }, PLACES[0]);
+      var keepTop = function() {
+        var need = head.getBoundingClientRect().bottom + 26;
+        var y = MAP.latLngToContainerPoint([topP.lat, topP.lon]).y;
+        if (y >= need) return;
+        var room = panel.getBoundingClientRect().top - 22 - MAP.latLngToContainerPoint([botP.lat, botP.lon]).y;  // 아래 지점이 표에 가려지지 않는 한도
+        var d = Math.min(need - y, Math.max(room, 0));
+        if (d > 0.5) MAP.panBy([0, -d], {animate: false});
+      };
+      if (window.ResizeObserver) { var ro = new ResizeObserver(function() { setTimeout(keepTop, 30); }); ro.observe(head); ro.observe(panel); }
+    }
   } catch (e) {}
 
   // ---- 위치 수정 모드: 주소 끝에 #edit 를 붙이면 켜짐 ----
