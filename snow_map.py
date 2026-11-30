@@ -523,14 +523,31 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar.on{display:block}
 #midbar .mh{font-size:11px;font-weight:800;color:#5b21b6;margin-bottom:5px}
 #midbar .mh span{font-weight:600;color:#6b7280}
-#midbar .md{display:flex;gap:4px;border:2px solid #7c3aed;border-radius:13px;padding:3px;background:#faf5ff}
-#midbar .dc{flex:1;min-width:0;text-align:center;border-radius:9px;padding:4px 0 3px;color:#fff;font-weight:800;cursor:pointer;line-height:1.25}
+#midbar .md{display:flex;gap:4px}
+#midbar .dc{flex:1;min-width:0;height:77px;position:relative;text-align:center;border-radius:9px;background:#fff;color:#fff;overflow:hidden;font-weight:800;cursor:pointer;line-height:1.2;text-shadow:0 1px 1px rgba(0,0,0,.28)}
+#midbar .dc .row{position:absolute;left:0;right:0;top:0;bottom:0;display:flex}
+#midbar .hf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:27px 0 14px;cursor:pointer}
+#midbar .hf{position:relative;--h:27px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
+#midbar .dc .hd{position:absolute;left:0;right:0;top:3px;pointer-events:none;z-index:2;color:#6b7280;text-shadow:none}
 #midbar .dc b{display:block;font-size:12px}
-#midbar .dc small{display:block;font-size:10px;font-weight:700;opacity:.9}
-#midbar .dc i{display:block;font-style:normal;font-size:14px}
-#midbar .dc.n{background:#f3f4f6;color:#6b7280}
-#midbar .dc.sel{box-shadow:0 0 0 2px #111827}
-#midd{font-size:11px;color:#4b5563;margin-top:5px;line-height:1.4}
+#midbar .dc small{display:block;font-size:10px;font-weight:700}
+#midbar .dc .tp{position:absolute;left:0;right:0;bottom:2px;font-size:10px;font-weight:700;pointer-events:none;z-index:2}
+#midbar .hf .lb{font-size:8px;font-weight:800;opacity:.9;line-height:1}
+#midbar .hf .ic{font-size:13px;line-height:1.15;text-shadow:none;height:16px;display:flex;align-items:center;justify-content:center}
+.wi{width:1.35em;height:1.35em;vertical-align:-.3em;overflow:visible}
+#midbar .wi{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+#midbar .hf .pc{font-size:9px;font-weight:800;line-height:1.1}
+#midbar .hf.d{padding:27px 0 14px}
+#midbar .hf.d .ic{font-size:15px}
+#midbar .hf.d .pc{font-size:10px}
+#midbar .hf.t0{--c:#858d9c}
+#midbar .hf.t1{--c:#059669}
+#midbar .hf.t2{--c:#7c3aed}
+#midbar .hf.t3{--c:#2563eb}
+#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:27px;bottom:13px;border:1px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
+#midbar .dc.sel{box-shadow:0 0 0 1px #111827}
+#midd{display:none}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
 #panel th{position:sticky;top:0;background:#fff;z-index:2;padding:9px 2px;font-size:11px;color:#6b7280;
   font-weight:700;border-bottom:1px solid #e5e7eb;text-align:center;white-space:nowrap}
@@ -612,8 +629,13 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   /* 표를 펼쳤을 때는 표가 잘 보이게: 패널을 더 높이고 중기예보 바는 한 줄로 줄임 */
   #panel:not(.min){max-height:62vh}
   #panel:not(.min) #midbar{padding:4px 10px}
-  #panel:not(.min) #midbar .mh,#panel:not(.min) #midd,#panel:not(.min) #midbar .dc small{display:none}
-  #panel:not(.min) #midbar .dc{padding:2px 0}
+  #panel:not(.min) #midbar .mh,#panel:not(.min) #midd,#panel:not(.min) #midbar .dc small,#panel:not(.min) #midbar .tp,#panel:not(.min) #midbar .hf .lb,#panel:not(.min) #midbar .hf .pc{display:none}
+  #panel:not(.min) #midbar .dc{height:36px}
+  #panel:not(.min) #midbar .dc .hd{top:2px}
+  #panel:not(.min) #midbar .hf,#panel:not(.min) #midbar .hf.d{padding:16px 0 0;--h:16px}
+  #panel:not(.min) #midbar .hf.sel::after{top:16px;bottom:2px}
+  #panel:not(.min) #midbar .hf .ic,#panel:not(.min) #midbar .hf.d .ic{font-size:12px;height:16px}
+  #panel:not(.min) #midbar .wi{width:16px;height:16px}
   #panel th{font-size:10px;padding:7px 1px}
   #days b{line-height:1.15}
   #panel td.t{padding:8px 5px;font-size:12px}
@@ -659,6 +681,35 @@ window.addEventListener('load', function() {
   var WRN = __WRN__, ZONEGEO = __ZONEGEO__, MID = __MID__;
   function wet(c) { return c !== '0' && c !== '?' && c !== undefined && c !== null; }
   function kind(c) { return (c === '3' || c === '7') ? 'snow' : (c === '2' || c === '6') ? 'mix' : wet(c) ? 'rain' : 'none'; }
+  // 날씨 그림: 이모티콘은 기기마다 모양·색이 달라서 직접 그린 SVG로 통일 (해=노랑, 구름=흰색, 비=파란 물방울, 눈=점, 비/눈=물방울+점)
+  var CLD = '<path d="M7 18a4 4 0 0 1-.6-7.96A5.5 5.5 0 0 1 17 9.5a4.2 4.2 0 0 1 .5 8.5z" fill="#fff" stroke="#4b5563" stroke-width="1" stroke-linejoin="round"/>';
+  var SUN = function(cx, cy, r, ray) {
+    var o = '<g stroke="#f59e0b" stroke-width="1.8" stroke-linecap="round">';
+    for (var a = 0; a < 8; a++) { var t = a * Math.PI / 4, c = Math.cos(t), n = Math.sin(t);
+      o += '<line x1="' + (cx + c * (r + 2)).toFixed(1) + '" y1="' + (cy + n * (r + 2)).toFixed(1) + '" x2="' + (cx + c * (r + 2 + ray)).toFixed(1) + '" y2="' + (cy + n * (r + 2 + ray)).toFixed(1) + '"/>'; }
+    return o + '</g><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fbbf24" stroke="#b45309" stroke-width=".9"/>';
+  };
+  var DROP = function(x) { return '<path d="M' + x + ' 15.5l-1 3.6" stroke="#0ea5e9" stroke-width="2.2" stroke-linecap="round" fill="none"/>'; };
+  var FLK = function(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="1.7" fill="#fff" stroke="#0369a1" stroke-width="1"/>'; };
+  var FLK2 = function(x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="1.3" fill="#fff"/>'; };  // 비/눈 전용: 테두리 없는 작은 눈 점
+  var WSVG = {
+    sun: SUN(12, 12, 4.6, 2.2),
+    pc: SUN(8.5, 8.5, 3.2, 1.6) + '<g transform="translate(3.5 3.5) scale(.82)">' + CLD + '</g>',
+    cloud: '<g transform="translate(0 1.5)">' + CLD + '</g>',
+    rain: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(8) + DROP(12.5) + DROP(17),
+    snow: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + FLK(8, 18.5) + FLK(12.5, 20.5) + FLK(17, 18.5),
+    mix: '<g transform="translate(1.2 -3) scale(.88)">' + CLD + '</g>' + DROP(5.5) + FLK2(8.6, 18.8) + DROP(11.4) + FLK2(14.2, 18.8) + DROP(17.2) + FLK2(20, 18.8)
+  };
+  function wsvg(k) { return WSVG[k] ? '<svg class="wi" viewBox="0 0 24 24" aria-hidden="true">' + WSVG[k] + '</svg>' : '–'; }
+  function wkind(txt) {
+    if (!txt) return '';
+    var c = wcode(txt);
+    if (c === '3' || c === '7') return 'snow';
+    if (c === '2' || c === '6') return 'mix';
+    if (wet(c)) return 'rain';
+    return txt.indexOf('맑') >= 0 ? 'sun' : txt.indexOf('구름') >= 0 ? 'pc' : txt.indexOf('흐') >= 0 ? 'cloud' : '';
+  }
+  function wicon(txt) { return txt ? (wsvg(wkind(txt)) || '·') : '–'; }
   var ICON = {'3':'❄','7':'❄','2':'🌨','6':'🌨','1':'💧','4':'💧','5':'💧'};
   function amt(p, i) {
     var a = [];
@@ -782,7 +833,8 @@ window.addEventListener('load', function() {
       var code = p.codes[i], c = tr.insertCell(), tp = fmt(p.temps[i]);
       if (code === '?') tp = '?'; else if (!tp && code === '0') tp = '·';
       c.className = 'c';
-      c.appendChild(document.createTextNode((ICON[code] ? ICON[code] + ' ' : '') + tp));
+      if (ICON[code]) c.insertAdjacentHTML('beforeend', wsvg(kind(code)));
+      c.appendChild(document.createTextNode((ICON[code] ? ' ' : '') + tp));
       var am = amt(p, i);
       if (am) { var sp = document.createElement('span'); sp.className = 'a'; sp.textContent = am; c.appendChild(sp); }
       c.style.background = (code === '0') ? '#f3f4f6' : COLORS[code];
@@ -796,12 +848,6 @@ window.addEventListener('load', function() {
     if (!txt) return '?';
     var sn = txt.indexOf('눈') >= 0, rn = txt.indexOf('비') >= 0 || txt.indexOf('소나기') >= 0;
     return sn && rn ? '2' : sn ? '3' : rn ? '1' : '0';
-  }
-  function wicon(txt) {
-    if (!txt) return '–';
-    var c = wcode(txt);
-    if (ICON[c]) return ICON[c];
-    return txt.indexOf('맑') >= 0 ? '☀' : txt.indexOf('구름') >= 0 ? '⛅' : txt.indexOf('흐') >= 0 ? '☁' : '·';
   }
   // 기상청 중기예보가 비워 보내는 날(3~4일 뒤)은 단기예보(시간별 표)가 맡으므로, 중기예보 칩·표에서는 뺌
   if (MID && MID.days) {
@@ -830,7 +876,7 @@ window.addEventListener('load', function() {
         var ca = wcode(m[0]), cp = wcode(m[1]);
         var worst = [ca, cp].indexOf('3') >= 0 ? '3' : [ca, cp].indexOf('2') >= 0 ? '2' : [ca, cp].indexOf('1') >= 0 ? '1' : '0';
         var ic = (m[0] === m[1] || !m[1]) ? wicon(m[0]) : wicon(m[0]) + wicon(m[1]);
-        c2.appendChild(document.createTextNode(ic));
+        c2.insertAdjacentHTML('beforeend', ic);
         var pr = Math.max(+m[2] || 0, +m[3] || 0);
         var s1 = document.createElement('span'); s1.className = 'a'; s1.textContent = pr + '%'; c2.appendChild(s1);
         if (m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) {
@@ -847,20 +893,24 @@ window.addEventListener('load', function() {
     var mb = document.getElementById('midbar');
     var mh = '<div class="mh">중기예보 <span>' + MID.tm + ' 발표 · 날짜 클릭 시 IC별 기온</span></div><div class="md">';
     var chips = [];
-    MID.days.forEach(function(dl, di) {
-      var worst = '?', pr = 0, ics = '', prk = false;
+    function halfOf(di, k) {  // 그날 오전(k=0)/오후(k=1)를 모든 지점에서 모아: 가장 심한 날씨와 가장 높은 확률
+      var worst = '?', pr = 0, first = null;
       PLACES.forEach(function(p) {
         var m = MID.cells[p.name] && MID.cells[p.name][di];
         if (!m) return;
-        [m[0], m[1]].forEach(function(t) {
-          var c = wcode(t);
-          if (c === '3' || (c === '2' && worst !== '3') || (c === '1' && worst !== '3' && worst !== '2') || (c === '0' && worst === '?')) worst = c;
-        });
-        pr = Math.max(pr, +m[2] || 0, +m[3] || 0);
-        if (m[2] != null || m[3] != null) prk = true;
+        var t = m[k] || m[0], c = wcode(t);
+        if (!first) first = t;
+        if (c === '3' || (c === '2' && worst !== '3') || (c === '1' && worst !== '3' && worst !== '2') || (c === '0' && worst === '?')) worst = c;
+        pr = Math.max(pr, +m[k + 2] || 0);
       });
-      var first = null;
-      PLACES.forEach(function(p) { var m = MID.cells[p.name] && MID.cells[p.name][di]; if (!first && m) first = m; });
+      var wet = worst === '1' || worst === '2' || worst === '3';
+      return {t: wet ? worst : '0', ic: wet ? wsvg(worst === '3' ? 'snow' : worst === '2' ? 'mix' : 'rain') : (first ? wicon(first) : '–'), pr: pr};
+    }
+    MID.days.forEach(function(dl, di) {
+      var daily = PLACES.every(function(p) {  // 8~10일 뒤는 하루 단위로만 와서 한 칸
+        var mm = MID.cells[p.name] && MID.cells[p.name][di];
+        return !mm || (mm[0] === mm[1] && mm[2] === mm[3]) || !mm[1];
+      });
       var tlo = null, thi = null;
       PLACES.forEach(function(p) {
         var m = MID.cells[p.name] && MID.cells[p.name][di];
@@ -869,17 +919,21 @@ window.addEventListener('load', function() {
         if (m[5] !== null && m[5] !== undefined) thi = thi === null ? +m[5] : Math.max(thi, +m[5]);
       });
       var trng = (tlo !== null && thi !== null) ? String(tlo).replace('-', '−') + '/' + String(thi).replace('-', '−') + '°' : '';
-      var wet2 = worst === '1' || worst === '2' || worst === '3';
-      var ic = wet2 ? ICON[worst] : (first ? wicon(first[0]) : '–');
       var parts = dl.match(/^(\\d+)\\/(\\d+)\\((.)\\)$/) || [0, '', dl, ''];
+      function hb(h, k, lab) {
+        return '<div class="hf t' + h.t + (k < 0 ? ' d' : '') + '" data-di="' + di + '" data-h="' + k + '">' + (lab ? '<span class="lb">' + lab + '</span>' : '') + '<span class="ic">' + h.ic + '</span><span class="pc">' + h.pr + '%</span></div>';
+      }
+      var hh = daily ? hb(halfOf(di, 0), -1, '') : hb(halfOf(di, 0), 0, '오전') + hb(halfOf(di, 1), 1, '오후');  // 왼쪽 오전 / 오른쪽 오후
       chips.push({dl: dl, di: di});
-      mh += '<div class="dc' + (wet2 ? '' : ' n') + '" data-di="' + di + '"' + (wet2 ? ' style="background:' + COLORS[worst] + '"' : '') + '><b>' + parts[3] +
-            '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small><i>' + ic + '</i>' + (wet2 ? '<small>' + (prk ? pr + '%' : '단기') + '</small>' : '') + (trng ? '<small>' + trng + '</small>' : '') + '</div>';
+      mh += '<div class="dc" data-di="' + di + '"><div class="hd"><b>' + parts[3] + '</b><small>' + (+parts[1]) + '/' + (+parts[2]) + '</small></div><div class="row">' + hh + '</div>' + (trng ? '<div class="tp">' + trng + '</div>' : '<div class="tp">&nbsp;</div>') + '</div>';
     });
     mb.innerHTML = mh + '</div><div id="midd"></div>';
     mb.classList.add('on');
     [].forEach.call(mb.querySelectorAll('.dc'), function(el) {
-      el.onclick = function() { showMid(+el.getAttribute('data-di')); };
+      el.onclick = function() { showMid(+el.getAttribute('data-di'), -1); };  // 요일·기온 쪽을 누르면 하루 전체
+    });
+    [].forEach.call(mb.querySelectorAll('.hf'), function(el) {
+      el.onclick = function(ev) { ev.stopPropagation(); showMid(+el.getAttribute('data-di'), +el.getAttribute('data-h')); };  // 오전/오후를 각각 누르면 그 반나절
     });
   }
   document.getElementById('scroll').appendChild(tbl);
@@ -1004,7 +1058,7 @@ window.addEventListener('load', function() {
 
   var mobile0 = window.innerWidth <= 700;
   if (mobile0) { panel.classList.add('min'); grab.textContent = '▴ 시간별 표 보기'; }
-  var cur = 0, curMid = -1;
+  var cur = 0, curMid = -1, curHalf = -1;
   function show(i) {
     i = Math.max(0, Math.min(TIMES.length - 1, i)); cur = i; rng.value = i;
     document.getElementById('wt').textContent = TIMES[i];
@@ -1012,7 +1066,7 @@ window.addEventListener('load', function() {
     kd.textContent = ULTRA[i] ? '초단기' : '단기';
     kd.className = 'chip ' + (ULTRA[i] ? 'u' : 's');
     rows.forEach(function(r, k) { r.classList.toggle('sel', k === i); });
-    clearMidSel(); curMid = -1;
+    clearMidSel(); curMid = -1; curHalf = -1;
     paintRoute(i);
     if (rows[i].scrollIntoView) rows[i].scrollIntoView({block: 'nearest'});
 
@@ -1030,9 +1084,9 @@ window.addEventListener('load', function() {
       mk[j].setTooltipContent('<b>' + p.name + '</b> ' + (ICON[mc] ? NAMES[mc] + ' ' : '') + fmt(mt2) + (ICON[mc] && ma ? ' · ' + ma : ''));
     });
     var lines = [];
-    if (g.snow.length) lines.push(rowHtml('❄ 눈', g.snow));
-    if (g.mix.length) lines.push(rowHtml('🌨 비/눈', g.mix));
-    if (g.rain.length) lines.push(rowHtml('💧 비', g.rain));
+    if (g.snow.length) lines.push(rowHtml(wsvg('snow') + ' 눈', g.snow));
+    if (g.mix.length) lines.push(rowHtml(wsvg('mix') + ' 비/눈', g.mix));
+    if (g.rain.length) lines.push(rowHtml(wsvg('rain') + ' 비', g.rain));
     if (!lines.length) lines.push('<div>' + (g.unk === PLACES.length ? '자료 없음' : '✅ 비·눈 예보 없음') + '</div>');
     sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
     sum.innerHTML = lines.join('');
@@ -1043,44 +1097,44 @@ window.addEventListener('load', function() {
 
   // ---- 중기예보 날짜를 눌렀을 때: 지도·위쪽 카드를 그 날의 중기예보로 바꿈 (시간별 노선 색칠과 기온은 숨김)
   function clearMidSel() {
-    [].forEach.call(document.querySelectorAll('#midbar .dc'), function(x) { x.classList.remove('sel'); });
+    [].forEach.call(document.querySelectorAll('#midbar .dc, #midbar .hf'), function(x) { x.classList.remove('sel'); });
     var md0 = document.getElementById('midd'); if (md0) md0.innerHTML = '';
   }
-  function showMid(di) {
-    curMid = di;
-    var els = document.querySelectorAll('#midbar .dc');
-    [].forEach.call(els, function(x) { x.classList.toggle('sel', +x.getAttribute('data-di') === di); });
+  function showMid(di, hf) {  // hf: 0=오전, 1=오후, -1(없음)=하루 전체
+    if (hf === undefined || hf === null) hf = -1;
+    curMid = di; curHalf = hf;
+    var tHalf = hf === 0 || hf === 1;
+    [].forEach.call(document.querySelectorAll('#midbar .dc'), function(x) { x.classList.toggle('sel', !tHalf && +x.getAttribute('data-di') === di); });
+    [].forEach.call(document.querySelectorAll('#midbar .hf'), function(x) { x.classList.toggle('sel', +x.getAttribute('data-di') === di && (tHalf ? +x.getAttribute('data-h') === hf : x.getAttribute('data-h') === '-1')); });
     rows.forEach(function(r) { r.classList.remove('sel'); });
     segLines.forEach(function(ln) { ln.setStyle({opacity: 0}); });   // 시간별 노선 색칠 숨김
-    document.getElementById('wt').textContent = MID.days[di];
+    document.getElementById('wt').textContent = MID.days[di] + (hf === 0 ? ' 오전' : hf === 1 ? ' 오후' : '');
     var kd = document.getElementById('kind'); kd.textContent = '중기'; kd.className = 'chip m';
     var g = {snow: [], mix: [], rain: [], unk: 0}, temps = [];
     PLACES.forEach(function(p, j) {
       var m = MID.cells[p.name] && MID.cells[p.name][di], rn = MID.reg && MID.reg[p.name];
       var code = '?';
       if (m) {
-        var ab = [wcode(m[0]), wcode(m[1])];
+        var ab = tHalf ? [wcode(m[hf] || m[0])] : [wcode(m[0]), wcode(m[1])];
         code = ab.indexOf('3') >= 0 ? '3' : ab.indexOf('2') >= 0 ? '2' : ab.indexOf('1') >= 0 ? '1' : ab.indexOf('0') >= 0 ? '0' : '?';
       }
-      var pr = m ? Math.max(+m[2] || 0, +m[3] || 0) : 0, a = (m && m[2] == null && m[3] == null) ? '단기' : pr + '%';
+      var pr = m ? (tHalf ? (+m[hf + 2] || 0) : Math.max(+m[2] || 0, +m[3] || 0)) : 0, a = pr + '%';
       var rg = (m && m[4] !== null && m[4] !== undefined && m[5] !== null && m[5] !== undefined) ? m[4] + '~' + m[5] + '°' : '';
       if (m && m[4] !== null && m[4] !== undefined) temps.push(+m[4]);
       if (m && m[5] !== null && m[5] !== undefined) temps.push(+m[5]);
       if (code === '3') g.snow.push({n: p.name, a: a}); else if (code === '2') g.mix.push({n: p.name, a: a});
       else if (code === '1') g.rain.push({n: p.name, a: a}); else if (code === '?') g.unk++;
       mk[j].setStyle({fillColor: COLORS[code]});
-      mk[j].setTooltipContent('<b>' + p.name + '</b> ' + (m ? wicon(m[0]) + (m[1] && m[1] !== m[0] ? wicon(m[1]) : '') : '–') + (rg ? ' ' + rg : '') + (code !== '0' && code !== '?' ? ' · ' + a : ''));
+      mk[j].setTooltipContent('<b>' + p.name + '</b> ' + (m ? (tHalf ? wicon(m[hf] || m[0]) : wicon(m[0]) + (m[1] && m[1] !== m[0] ? wicon(m[1]) : '')) : '–') + (rg ? ' ' + rg : '') + (code !== '0' && code !== '?' ? ' · ' + a : ''));
     });
     var lines = [];
-    if (g.snow.length) lines.push(rowHtml('❄ 눈', g.snow));
-    if (g.mix.length) lines.push(rowHtml('🌨 비/눈', g.mix));
-    if (g.rain.length) lines.push(rowHtml('💧 비', g.rain));
+    if (g.snow.length) lines.push(rowHtml(wsvg('snow') + ' 눈', g.snow));
+    if (g.mix.length) lines.push(rowHtml(wsvg('mix') + ' 비/눈', g.mix));
+    if (g.rain.length) lines.push(rowHtml(wsvg('rain') + ' 비', g.rain));
     if (!lines.length) lines.push('<div>' + (g.unk === PLACES.length ? '자료 없음' : '✅ 비·눈 예보 없음') + '</div>');
     sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
     sum.innerHTML = lines.join('');
     document.getElementById('tmp').textContent = temps.length ? ('지점 시군 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps)) + ' · 중기예보(지역 단위)') : '';
-    var md1 = document.getElementById('midd');
-    if (md1) md1.innerHTML = '<b>' + MID.days[di] + '</b> 지도·위쪽 카드가 이 날의 중기예보로 바뀌었어요. 시간별로 돌아가려면 슬라이더를 움직이세요.';
   }
   document.getElementById('prev').onclick = function() { show(cur - 1); };
   document.getElementById('next').onclick = function() { show(cur + 1); };
@@ -1102,7 +1156,7 @@ window.addEventListener('load', function() {
   try {  // 새로고침 직전에 저장해 둔 상태 되살리기 (15분 이내 것만)
     var sv = JSON.parse(sessionStorage.getItem('st') || 'null');
     if (sv && Date.now() - sv.t < 15 * 60 * 1000) {
-      if (sv.mid >= 0 && MID && MID.days && MID.days[sv.mid]) showMid(sv.mid);
+      if (sv.mid >= 0 && MID && MID.days && MID.days[sv.mid]) showMid(sv.mid, sv.half);
       else if (sv.key) { var ix = KEYS.indexOf(sv.key); if (ix >= 0) show(ix); }
       if (sv.open && panel.classList.contains('min')) grab.onclick();
     }
@@ -1112,7 +1166,7 @@ window.addEventListener('load', function() {
     var now = Date.now();
     if (now - loadedAt < 5 * 60 * 1000 || now - lastAct < 2 * 60 * 1000) return;  // 5분 지났고, 최근 2분 동안 안 만졌을 때만
     try {
-      sessionStorage.setItem('st', JSON.stringify({mid: curMid, key: KEYS[cur] || null, open: !panel.classList.contains('min'), t: now}));
+      sessionStorage.setItem('st', JSON.stringify({mid: curMid, half: curHalf, key: KEYS[cur] || null, open: !panel.classList.contains('min'), t: now}));
     } catch (e) {}
     location.replace(location.pathname + '?t=' + now);
   }, 15000);
