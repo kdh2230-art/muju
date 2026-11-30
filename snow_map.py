@@ -526,26 +526,29 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 #midbar .md{display:flex;gap:4px}
 #midbar .dc{flex:1;min-width:0;height:77px;position:relative;text-align:center;border-radius:9px;background:#fff;color:#fff;overflow:hidden;font-weight:800;cursor:pointer;line-height:1.2;text-shadow:0 1px 1px rgba(0,0,0,.28)}
 #midbar .dc .row{position:absolute;left:0;right:0;top:0;bottom:0;display:flex}
-#midbar .hf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:27px 0 14px;cursor:pointer}
-#midbar .hf{position:relative;--h:27px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
+#midbar .hf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:29px 0 13px;cursor:pointer}
+#midbar .hf{position:relative;--h:29px;background:linear-gradient(#fff 0 var(--h),var(--c,#858d9c) var(--h))}  /* 요일·날짜 칸은 한 색, 색 나눔은 그 아래부터 (클릭은 위쪽도 좌/우로 나뉨) */
 #midbar .dc .hd{position:absolute;left:0;right:0;top:3px;pointer-events:none;z-index:2;color:#6b7280;text-shadow:none}
-#midbar .dc b{display:block;font-size:12px}
-#midbar .dc small{display:block;font-size:10px;font-weight:700}
+#midbar .dc b{display:block;font-size:12px;line-height:13px;height:13px}
+#midbar .dc small{display:block;font-size:10px;font-weight:700;line-height:11px;height:11px}
 #midbar .dc .tp{position:absolute;left:0;right:0;bottom:2px;font-size:10px;font-weight:700;pointer-events:none;z-index:2}
 #midbar .hf .lb{font-size:8px;font-weight:800;opacity:.9;line-height:1}
 #midbar .hf .ic{font-size:13px;line-height:1.15;text-shadow:none;height:16px;display:flex;align-items:center;justify-content:center}
 .wi{width:1.35em;height:1.35em;vertical-align:-.3em;overflow:visible}
 #midbar .wi{width:18px;height:18px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
 #midbar .hf .pc{font-size:9px;font-weight:800;line-height:1.1}
-#midbar .hf.d{padding:27px 0 14px}
+#midbar .hf.d{padding:29px 0 13px}
 #midbar .hf.d .ic{font-size:15px}
 #midbar .hf.d .pc{font-size:10px}
+@media (min-width:700px){ #midbar .hf:first-child:not(:last-child)>*{transform:translateX(4px)}  /* PC: 오전은 오른쪽, 오후는 왼쪽으로 조금 당겨 가운데로 모음 */
+#midbar .hf:last-child:not(:first-child)>*{transform:translateX(-4px)}}
 #midbar .hf.t0{--c:#858d9c}
 #midbar .hf.t1{--c:#059669}
 #midbar .hf.t2{--c:#7c3aed}
 #midbar .hf.t3{--c:#2563eb}
-#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:27px;bottom:13px;border:1px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
+#midbar .hf.sel::after{content:'';position:absolute;left:1px;right:1px;top:29px;bottom:15px;border:1px solid #111827;border-radius:6px;pointer-events:none}  /* 선택한 쪽: 요일·날짜 글자는 피해서 가운데 구간만 흰 테두리 */
 #midbar .dc::after{content:'';position:absolute;inset:0;border:2px solid #6b7280;border-radius:9px;pointer-events:none;z-index:3}  /* 요일별 회색 테두리(헤더 글자색과 같음) */
+@media (min-width:700px){ #midbar .hf.sel::after{left:3px;right:3px}}
 #midbar .dc.sel{box-shadow:0 0 0 1px #111827}
 #midd{display:none}
 #panel table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
