@@ -498,7 +498,10 @@ html,body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Ma
 .pt b{font-size:12px;font-weight:800}
 .pt i{font-style:normal;font-size:12px;font-weight:700}
 .pt i:empty{display:none}
-#tmp{font-size:12px;color:#6b7280;margin-top:6px}
+#tmp{font-size:12px;font-weight:700;color:#374151;margin-top:6px}
+#tmp .lo{color:#2563eb}
+#tmp .hi{color:#dc2626}
+#tmp .nm{font-weight:500;color:#6b7280}
 #head .row{display:flex;gap:3px;align-items:center;margin-top:12px}
 #head .row button{border:0;background:#111827;color:#fff;border-radius:8px;width:30px;height:30px;font-size:12px;cursor:pointer;padding:0;flex:none}
 .rw{flex:1;min-width:0}
@@ -617,8 +620,8 @@ path.leaflet-interactive{filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
   .kl{display:inline-block;font-size:12px;margin:3px 4px 0 0}
   .pt{min-width:0;padding:1px 6px;margin:3px 3px 0 0;border-radius:8px;flex-direction:row;gap:4px}
   .pt b,.pt i{font-size:11px}
-  #tmp{display:none}
-  #head.info #tmp{display:block}
+  #tmp{margin-top:4px;font-size:11.5px}
+  #tmp.mid{display:none}   /* 폰: 중기예보를 눌렀을 땐 이 줄 숨김 */
   #head .row{margin-top:6px}
   #head .row button{height:28px;width:28px}
   #wbar{margin-top:4px;padding:4px 8px;font-size:11px}
@@ -1098,7 +1101,11 @@ window.addEventListener('load', function() {
     sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
     sum.innerHTML = lines.join('');
     var tmp = document.getElementById('tmp');
-    tmp.textContent = temps.length ? ('지점 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps))) : '';
+    var lo = null, hi = null;
+    PLACES.forEach(function(p) { var t = p.temps[i]; if (t === null || t === undefined) return;
+      if (lo === null || t < lo.t) lo = {t: t, n: p.name}; if (hi === null || t > hi.t) hi = {t: t, n: p.name}; });
+    tmp.className = '';
+    tmp.innerHTML = lo ? ('기온 최저 <span class="lo">' + fmt(lo.t) + '</span> <span class="nm">' + lo.n + '</span> · 최고 <span class="hi">' + fmt(hi.t) + '</span> <span class="nm">' + hi.n + '</span>') : '';
   }
   rng.oninput = function() { show(parseInt(rng.value)); };
 
@@ -1141,6 +1148,7 @@ window.addEventListener('load', function() {
     if (!lines.length) lines.push('<div>' + (g.unk === PLACES.length ? '자료 없음' : '✅ 비·눈 예보 없음') + '</div>');
     sum.className = g.snow.length ? 'snow' : g.mix.length ? 'mix' : g.rain.length ? 'rain' : 'clear';
     sum.innerHTML = lines.join('');
+    document.getElementById('tmp').className = 'mid';
     document.getElementById('tmp').textContent = temps.length ? ('지점 시군 기온 ' + fmt(Math.min.apply(null, temps)) + ' ~ ' + fmt(Math.max.apply(null, temps)) + ' · 중기예보(지역 단위)') : '';
   }
   document.getElementById('prev').onclick = function() { show(cur - 1); };
@@ -1186,8 +1194,10 @@ window.addEventListener('load', function() {
       paddingTopLeft: [mobile ? 16 : head.offsetWidth + 50, mobile ? head.offsetHeight + 18 : 50],
       paddingBottomRight: [(mobile ? 16 : panel.offsetWidth + 40) + (mobile ? 64 : 80),
                            mobile ? panel.offsetHeight + 18 : 50],
-      maxZoom: 12
+      maxZoom: 12,
+      animate: false
     });
+    if (mobile) MAP.setZoom(MAP.getZoom() - 0.3, {animate: false});   // 폰: 맞춤 배율에서 조금 더 축소
   } catch (e) {}
 
   // 위쪽 카드가 길어지면(중기예보 눌러 지점 칩이 두 줄이 되면) 맨 위 지점이 가려지니, 배율은 그대로 두고 지도만 아래로 밀어 줌
