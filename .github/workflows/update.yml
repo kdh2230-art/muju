@@ -19,6 +19,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 8        # 어떤 이유로든 8분 넘게 걸리면 자동 중단 (다음 5분 실행이 이어받음)
     environment:
       name: github-pages
       url: ${{ steps.d3.outputs.page_url || steps.d2.outputs.page_url || steps.d1.outputs.page_url }}
@@ -44,7 +45,7 @@ jobs:
         run: pip install requests folium
 
       - name: 예보 가져와서 지도 만들기
-        run: python snow_map.py
+        run: python -u snow_map.py
         env:
           SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
 
