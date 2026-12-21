@@ -376,7 +376,7 @@ def ultra_bases(now):
 
 
 def _fetch(endpoint, nx, ny, base_date, base_time, rows):
-    url = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + endpoint
+    url = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + endpoint
     params = {
         "serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": rows,
         "dataType": "JSON", "base_date": base_date, "base_time": base_time,
@@ -385,7 +385,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
     last = None
     for attempt in range(3):  # 일시적 실패 대비 3회 재시도
         try:
-            r = rget(url, params=params, timeout=25)
+            r = rget(url, params=params, timeout=15)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -409,6 +409,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
             raise
         except Exception as e:
             last = e
+            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
             time.sleep(2 * (attempt + 1))
     raise last
 
@@ -430,13 +431,13 @@ def _num(v):
 
 def _fetch_obs(nx, ny, base_date, base_time):
     """초단기실황: 격자별 대표 AWS 관측값 {PTY, 기온, 1시간 강수량}"""
-    url = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst"
+    url = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst"
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 20, "dataType": "JSON",
               "base_date": base_date, "base_time": base_time, "nx": nx, "ny": ny}
     last = None
     for attempt in range(3):
         try:
-            r = rget(url, params=params, timeout=25)
+            r = rget(url, params=params, timeout=15)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -457,6 +458,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
             raise
         except Exception as e:
             last = e
+            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
             time.sleep(2 * (attempt + 1))
     raise last
 
@@ -1531,16 +1533,16 @@ def main():
                 "obs": obs, "ob": ob, "oidx": oidx}
 
     # 초단기예보 발표(:30) 직후라면, 새 자료가 올라올 때까지 최대 4분 기다리며 1분마다 확인 (다음 5분 실행을 기다리지 않도록)
-    if 30 <= now.minute < 55:
+    if 30 <= now.minute < 50:   # 발표 예정 시각(:45 전후)이 지난 뒤에도 안 올라오면 기다려도 소용없으니 50분 이후에는 안 기다림
         first = next(iter(PLACES))
         fx, fy = latlon_to_grid(*PLACES[first])
-        for k in range(4):
+        for k in range(3):
             try:
                 _fetch("getUltraSrtFcst", fx, fy, ubases[0][0], ubases[0][1], 10)
                 break
             except NoData:
-                if k < 3:
-                    print(f"초단기예보 {ubases[0][1]} 발표 대기 중 ({k + 1}/3)")
+                if k < 2:
+                    print(f"초단기예보 {ubases[0][1]} 발표 대기 중 ({k + 1}/2)")
                     time.sleep(60)
             except Exception:
                 break
