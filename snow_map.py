@@ -398,6 +398,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
             raise
         except Exception as e:
             last = e
+            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
             time.sleep(2 * (attempt + 1))
     raise last
 
@@ -446,6 +447,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
             raise
         except Exception as e:
             last = e
+            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
             time.sleep(2 * (attempt + 1))
     raise last
 
@@ -1459,6 +1461,7 @@ def main():
     SHORT_CACHE.update(load_short_cache())
     FRESH = set()
     print(f"현재(한국시간) {now:%m/%d %H:%M} / 단기예보 후보 {sbases} / 초단기예보 후보 {ubases}\n")
+    print(f"서비스키: {'있음' if SERVICE_KEY else '없음'} (길이 {len(SERVICE_KEY or '')}자, 인코딩된 형태(%) {'맞음' if '%' in (SERVICE_KEY or '') else '아님'})")
     if not SERVICE_KEY:
         print("인증키가 없습니다. key.txt 에 키를 저장하거나 SERVICE_KEY 환경변수를 설정하세요.")
         sys.exit(1)
