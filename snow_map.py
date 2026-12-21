@@ -18,6 +18,17 @@ from datetime import datetime, timedelta
 import folium
 import requests
 
+_T0 = time.time()
+BUDGET = 200  # 초: 기상청 서버가 느릴 때 몇 분씩 매달리지 않도록 한 번 실행의 조회 시간 상한
+
+
+def rget(url, params=None, timeout=25):
+    """requests.get + 전체 시간 상한. 연결은 5초, 응답은 최대 timeout초(남은 시간 이내)만 기다린다"""
+    left = BUDGET - (time.time() - _T0)
+    if left <= 3:
+        raise TimeoutError("조회 시간 상한 초과 - 이번 실행에서는 더 조회하지 않음")
+    return requests.get(url, params=params, timeout=(5, min(timeout, left)))
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 IS_CI = bool(os.environ.get("GITHUB_ACTIONS"))
 HOURS_AHEAD = 120  # 앞으로 몇 시간까지 볼지 (2026.11 개편 이후 단기예보가 4~5일 뒤까지 나옴 → 5일=120)
@@ -257,7 +268,7 @@ def mid_bases(now):
 def _mid_call(op, reg, tmfc):
     for attempt in range(2):
         try:
-            r = requests.get(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
+            r = rget(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
                                                     "dataType": "JSON", "regId": reg, "tmFc": tmfc}, timeout=25)
             r.raise_for_status()
             j = r.json()
@@ -374,7 +385,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
     last = None
     for attempt in range(3):  # 일시적 실패 대비 3회 재시도
         try:
-            r = requests.get(url, params=params, timeout=25)
+            r = rget(url, params=params, timeout=25)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -425,7 +436,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
     last = None
     for attempt in range(3):
         try:
-            r = requests.get(url, params=params, timeout=25)
+            r = rget(url, params=params, timeout=25)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -1405,7 +1416,7 @@ def fetch_warn_msgs():
               "fromTmFc": (now - timedelta(days=1)).strftime("%Y%m%d"), "toTmFc": now.strftime("%Y%m%d")}
     for attempt in range(2):
         try:
-            r = requests.get(MSG_URL, params=params, timeout=25)
+            r = rget(MSG_URL, params=params, timeout=25)
             r.raise_for_status()
             j = r.json()
             if j["response"]["header"]["resultCode"] != "00":
@@ -1426,7 +1437,7 @@ def fetch_warnings():
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10, "dataType": "JSON"}
     for attempt in range(3):
         try:
-            r = requests.get(WARN_URL, params=params, timeout=20)
+            r = rget(WARN_URL, params=params, timeout=20)
             r.raise_for_status()
             j = r.json()
             if j["response"]["header"]["resultCode"] != "00":
