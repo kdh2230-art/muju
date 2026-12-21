@@ -44,7 +44,7 @@ jobs:
         run: pip install requests folium
 
       - name: 예보 가져와서 지도 만들기
-        run: python snow_map.py
+        run: python -u snow_map.py
         env:
           SERVICE_KEY: ${{ secrets.SERVICE_KEY }}
 
