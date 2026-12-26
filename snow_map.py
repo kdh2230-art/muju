@@ -365,7 +365,7 @@ def ultra_bases(now):
 
 
 def _fetch(endpoint, nx, ny, base_date, base_time, rows):
-    url = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + endpoint
+    url = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + endpoint
     params = {
         "serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": rows,
         "dataType": "JSON", "base_date": base_date, "base_time": base_time,
@@ -374,7 +374,9 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
     last = None
     for attempt in range(3):  # 일시적 실패 대비 3회 재시도
         try:
-            r = requests.get(url, params=params, timeout=25)
+            _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
+            if time.time() - _t0 > 8:
+                print(f"    (느림: {url.rsplit('/', 1)[-1]} 응답까지 {time.time() - _t0:.0f}초)", flush=True)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -420,13 +422,15 @@ def _num(v):
 
 def _fetch_obs(nx, ny, base_date, base_time):
     """초단기실황: 격자별 대표 AWS 관측값 {PTY, 기온, 1시간 강수량}"""
-    url = "http://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst"
+    url = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getUltraSrtNcst"
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 20, "dataType": "JSON",
               "base_date": base_date, "base_time": base_time, "nx": nx, "ny": ny}
     last = None
     for attempt in range(3):
         try:
-            r = requests.get(url, params=params, timeout=25)
+            _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
+            if time.time() - _t0 > 8:
+                print(f"    (느림: {url.rsplit('/', 1)[-1]} 응답까지 {time.time() - _t0:.0f}초)", flush=True)
             r.raise_for_status()
             try:
                 j = r.json()
@@ -1542,7 +1546,10 @@ def main():
         failed = []
         for name in pending:
             try:
+                _t = time.time()
+                print(f"[{name}] 조회 시작", end="", flush=True)
                 results[name] = load(name)
+                print(f" -> 완료 {time.time() - _t:.1f}초", flush=True)
             except Exception as e:
                 print(f"{name}: 조회 실패 ({e})")
                 failed.append(name)
