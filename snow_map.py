@@ -255,7 +255,7 @@ def mid_bases(now):
 
 
 def _mid_call(op, reg, tmfc):
-    for attempt in range(2):
+    for attempt in range(3):
         try:
             r = requests.get(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
                                                     "dataType": "JSON", "regId": reg, "tmFc": tmfc}, timeout=25)
@@ -271,9 +271,9 @@ def _mid_call(op, reg, tmfc):
         except NoData:
             raise
         except Exception as e:
-            if attempt == 1:
+            if attempt == 2:
                 raise
-            time.sleep(2)
+            time.sleep(3 * (attempt + 1))
 
 
 def _mid_days(land, ta, base_date):
@@ -372,7 +372,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
         "nx": nx, "ny": ny,
     }
     last = None
-    for attempt in range(3):  # 일시적 실패 대비 3회 재시도
+    for attempt in range(4):  # 일시적 실패 대비 4회 시도
         try:
             _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
             if time.time() - _t0 > 8:
@@ -400,8 +400,9 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
             raise
         except Exception as e:
             last = e
-            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
-            time.sleep(2 * (attempt + 1))
+            print(f"  [재시도 {attempt + 1}/4] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
+            if attempt < 3:
+                time.sleep(3 * (attempt + 1))
     raise last
 
 
@@ -426,7 +427,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 20, "dataType": "JSON",
               "base_date": base_date, "base_time": base_time, "nx": nx, "ny": ny}
     last = None
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
             if time.time() - _t0 > 8:
@@ -451,8 +452,9 @@ def _fetch_obs(nx, ny, base_date, base_time):
             raise
         except Exception as e:
             last = e
-            print(f"  [재시도 {attempt + 1}/3] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
-            time.sleep(2 * (attempt + 1))
+            print(f"  [재시도 {attempt + 1}/4] {url.rsplit('/', 1)[-1]} {nx},{ny} {base_date} {base_time}: {type(e).__name__}: {str(e)[:120]}")
+            if attempt < 3:
+                time.sleep(3 * (attempt + 1))
     raise last
 
 
@@ -1430,7 +1432,7 @@ def fetch_warn_msgs():
 def fetch_warnings():
     """기상특보 현황 통보문 중 가장 최근 발표분을 읽는다. 실패하면 None (화면에는 특보 표시를 하지 않음)"""
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10, "dataType": "JSON"}
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             r = requests.get(WARN_URL, params=params, timeout=20)
             r.raise_for_status()
@@ -1451,8 +1453,9 @@ def fetch_warnings():
                 print("특보 시각 정리 실패:", e)
             return {"tm": when, "zones": zones}
         except Exception as e:
-            print(f"특보 조회 실패({attempt + 1}/3): {e}")
-            time.sleep(2)
+            print(f"특보 조회 실패({attempt + 1}/5): {e}")
+            if attempt < 4:
+                time.sleep(3 * (attempt + 1))
     return None
 
 
