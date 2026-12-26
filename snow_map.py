@@ -17,6 +17,17 @@ from datetime import datetime, timedelta
 
 import folium
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
+# 연결을 재사용하고, 서버가 응답 없이 끊거나(RemoteDisconnected) 5xx 를 주면 자동으로 다시 시도하는 공용 세션
+HTTP = requests.Session()
+HTTP.headers.update({"User-Agent": "Mozilla/5.0 (compatible; muju-weather-map/1.0)", "Accept": "application/json"})
+_retry = Retry(total=3, connect=1, read=3, status=2, backoff_factor=1.0,
+               status_forcelist=(429, 500, 502, 503, 504), allowed_methods=frozenset(["GET"]),
+               raise_on_status=False)
+HTTP.mount("https://", HTTPAdapter(max_retries=_retry, pool_connections=4, pool_maxsize=4))
+HTTP.mount("http://", HTTPAdapter(max_retries=_retry))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 IS_CI = bool(os.environ.get("GITHUB_ACTIONS"))
@@ -257,7 +268,7 @@ def mid_bases(now):
 def _mid_call(op, reg, tmfc):
     for attempt in range(3):
         try:
-            r = requests.get(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
+            r = HTTP.get(MID_URL + op, params={"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10,
                                                     "dataType": "JSON", "regId": reg, "tmFc": tmfc}, timeout=25)
             r.raise_for_status()
             j = r.json()
@@ -374,7 +385,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
     last = None
     for attempt in range(4):  # 일시적 실패 대비 4회 시도
         try:
-            _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
+            _t0 = time.time(); r = HTTP.get(url, params=params, timeout=(5, 25))
             if time.time() - _t0 > 8:
                 print(f"    (느림: {url.rsplit('/', 1)[-1]} 응답까지 {time.time() - _t0:.0f}초)", flush=True)
             r.raise_for_status()
@@ -429,7 +440,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
     last = None
     for attempt in range(4):
         try:
-            _t0 = time.time(); r = requests.get(url, params=params, timeout=(5, 25))
+            _t0 = time.time(); r = HTTP.get(url, params=params, timeout=(5, 25))
             if time.time() - _t0 > 8:
                 print(f"    (느림: {url.rsplit('/', 1)[-1]} 응답까지 {time.time() - _t0:.0f}초)", flush=True)
             r.raise_for_status()
@@ -1413,7 +1424,7 @@ def fetch_warn_msgs():
               "fromTmFc": (now - timedelta(days=1)).strftime("%Y%m%d"), "toTmFc": now.strftime("%Y%m%d")}
     for attempt in range(2):
         try:
-            r = requests.get(MSG_URL, params=params, timeout=25)
+            r = HTTP.get(MSG_URL, params=params, timeout=25)
             r.raise_for_status()
             j = r.json()
             if j["response"]["header"]["resultCode"] != "00":
@@ -1434,7 +1445,7 @@ def fetch_warnings():
     params = {"serviceKey": SERVICE_KEY, "pageNo": 1, "numOfRows": 10, "dataType": "JSON"}
     for attempt in range(5):
         try:
-            r = requests.get(WARN_URL, params=params, timeout=20)
+            r = HTTP.get(WARN_URL, params=params, timeout=20)
             r.raise_for_status()
             j = r.json()
             if j["response"]["header"]["resultCode"] != "00":
@@ -1664,6 +1675,7 @@ def main():
         place_by_grid = {latlon_to_grid(*la_lo): n for n, la_lo in PLACES.items()}
         ROUTE_CACHE.update(load_json(ROUTE_CACHE_FILE))
         skip = {"u": False, "o": False}
+        fails = {"o": 0}
         route_fresh = False
 
         def route_one(g):
@@ -1695,8 +1707,12 @@ def main():
                 if not skip["o"]:
                     try:
                         got = (_fetch_obs(g[0], g[1], obases[0][0], obases[0][1]), obases[0])
+                        fails["o"] = 0
                     except Exception:
-                        skip["o"] = True
+                        # 한 곳 실패했다고 나머지를 포기하지 않고, 연속 3곳이 실패하면 그때 건너뜀(기상청 장애 대비)
+                        fails["o"] += 1
+                        if fails["o"] >= 3:
+                            skip["o"] = True
                 if got is None and not c.get("obs"):
                     try:
                         got = (_fetch_obs(g[0], g[1], obases[1][0], obases[1][1]), obases[1])
