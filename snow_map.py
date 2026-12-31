@@ -23,6 +23,14 @@ from urllib3.util.retry import Retry
 # 연결을 재사용하고, 서버가 응답 없이 끊거나(RemoteDisconnected) 5xx 를 주면 자동으로 다시 시도하는 공용 세션
 
 
+class Blocked(requests.exceptions.ConnectTimeout):
+    """접속이 안 되는 상태라 요청을 보내지 않고 바로 포기할 때 쓰는 예외 (재시도·대기 없이 바로 위로 올림)"""
+
+
+RUN_START = time.time()
+RUN_BUDGET = 400  # 초. 이 시간이 지나면 더 받지 않고 가진 값으로 페이지를 만든다 (GitHub 10분 제한 전에 끝내기 위해)
+
+
 class _Session(requests.Session):
     """접속 자체가 안 되는 상태(ConnectTimeout)가 연속 3번 나오면 이번 실행에서는 한동안 더 기다리지 않고 바로 실패시킨다.
     (예전에는 접속이 막힌 실행이 요청마다 1분씩 기다리다 10분을 다 쓰고 취소됐음)"""
@@ -30,18 +38,20 @@ class _Session(requests.Session):
     fails = 0
 
     def get(self, *args, **kwargs):
+        if time.time() - RUN_START > RUN_BUDGET:
+            raise Blocked("실행 시간 한도에 가까워 더 요청하지 않음")
         if time.time() < self.blocked_until:
-            raise requests.exceptions.ConnectTimeout("기상청 서버에 접속이 안 되어 잠시 시도를 건너뜀")
+            raise Blocked("기상청 서버에 접속이 안 되어 잠시 시도를 건너뜀")
         try:
             r = super().get(*args, **kwargs)
             self.fails = 0
             return r
         except requests.exceptions.ConnectTimeout:
             self.fails += 1
-            if self.fails >= 3:
-                self.fails = 2  # 45초 뒤 한 번 다시 시험해 보고, 또 안 되면 곧바로 다시 차단
-                self.blocked_until = time.time() + 45
-                print("  !! 연속 접속 실패 - 45초 동안 요청을 멈춥니다", flush=True)
+            if self.fails >= 2:
+                self.fails = 1  # 60초 뒤 한 번 다시 시험해 보고, 또 안 되면 곧바로 다시 차단
+                self.blocked_until = time.time() + 60
+                print("  !! 연속 접속 실패 - 60초 동안 요청을 멈춥니다", flush=True)
             raise
 
 
@@ -303,7 +313,7 @@ def _mid_call(op, reg, tmfc):
                 raise RuntimeError(j["response"]["header"].get("resultMsg", code))
             it = j["response"]["body"]["items"]["item"]
             return it[0] if isinstance(it, list) else it
-        except NoData:
+        except (NoData, Blocked):
             raise
         except Exception as e:
             if attempt == 2:
@@ -431,7 +441,7 @@ def _fetch(endpoint, nx, ny, base_date, base_time, rows):
             return {k: (v["PTY"], v.get("TMP", v.get("T1H")), clean_amt(v.get("PCP", v.get("RN1"))),
                         clean_amt(v.get("SNO")))
                     for k, v in acc.items() if "PTY" in v}
-        except NoData:
+        except (NoData, Blocked):
             raise
         except Exception as e:
             last = e
@@ -483,7 +493,7 @@ def _fetch_obs(nx, ny, base_date, base_time):
             t, rn = _num(vals.get("T1H")), _num(vals.get("RN1"))
             return {"code": str(vals["PTY"]), "temp": None if t is None else round(t, 1),
                     "rain": f"{rn:g}mm" if rn else ""}
-        except NoData:
+        except (NoData, Blocked):
             raise
         except Exception as e:
             last = e
@@ -1458,6 +1468,8 @@ def fetch_warn_msgs():
                 items = [items]
             items.sort(key=lambda x: (int(x.get("tmFc", 0)), int(x.get("tmSeq", 0))))
             return items
+        except Blocked:
+            return []
         except Exception as e:
             print(f"특보 통보문 조회 실패({attempt + 1}/2): {e}")
             time.sleep(2)
@@ -1487,6 +1499,9 @@ def fetch_warnings():
             except Exception as e:
                 print("특보 시각 정리 실패:", e)
             return {"tm": when, "zones": zones}
+        except Blocked:
+            print("특보: 접속이 안 되어 건너뜀")
+            return None
         except Exception as e:
             print(f"특보 조회 실패({attempt + 1}/5): {e}")
             if attempt < 4:
